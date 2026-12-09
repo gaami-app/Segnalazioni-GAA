@@ -458,6 +458,26 @@ async function loadNotif() {
 
 /* ---------------------------------------------------------------- utenti (Admin) */
 function bindUsers() {
+  $('#nuGo').onclick = async () => {
+    const b = $('#nuGo'), nome = $('#nuNome').value.trim(), email = $('#nuEmail').value.trim(), ruolo = $('#nuRuolo').value;
+    if (!nome || !email) return toast('Scrivi nome ed email', 'err');
+    b.disabled = true; b.textContent = 'Creo…';
+    try {
+      const r = await T('createUser', nome, email, ruolo);
+      const app = location.origin + location.pathname.replace(/admin\.html.*$/, '');
+      const testo = `Ciao ${r.nome}, ti ho registrato nell'app Segnalazioni GAA.\nApri: ${app}\nEmail: ${r.email}\nPassword provvisoria: ${r.password}\nAl primo accesso ti chiederà di sceglierne una tua.`;
+      $('#nuRes').hidden = false;
+      $('#nuRes').innerHTML = `<div><b>${esc(r.nome)}</b> creato come <b>${esc(r.ruolo)}</b> · ${esc(r.email)}</div>
+        <div>Password provvisoria</div><div class="pw">${esc(r.password)}</div>
+        <div class="acts"><button class="btn btn-ghost btn-sm" id="nuCopy">Copia il messaggio</button>
+        <a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(testo)}">Invia su WhatsApp</a></div>
+        <div class="faint" style="font-size:12.5px">Questa password si vede solo adesso: mandala subito. Se si perde, usa "Password provvisoria" nell'elenco.</div>`;
+      $('#nuCopy').onclick = async () => { try { await navigator.clipboard.writeText(testo); toast('Messaggio copiato', 'ok'); } catch (e) { toast('Copia non riuscita: seleziona la password a mano', 'err'); } };
+      $('#nuNome').value = $('#nuEmail').value = ''; $('#nuRuolo').value = 'Operator';
+      loadUsers();
+    } catch (e) { fail(e); }
+    finally { b.disabled = false; b.textContent = 'Crea'; }
+  };
   $('#bSend').onclick = async () => { try { const a = $('#bTo').value; await T('broadcast', $('#bTitle').value, $('#bText').value, $('#bDur').value, a); toast(a ? 'Messaggio inviato a ' + $('#bTo').selectedOptions[0].textContent : 'Messaggio inviato a tutti', 'ok'); $('#bTitle').value = $('#bText').value = ''; loadBroadcasts(); } catch (e) { fail(e); } };
 }
 async function loadUsers() {

@@ -120,6 +120,14 @@
 .bmsg .st.on{background:rgba(52,211,153,.14);color:var(--ok)}.bmsg .st.off{background:rgba(var(--fg),.08);color:var(--ink3)}
 @media (max-width:760px){.bform{grid-template-columns:1fr}.bmsg{flex-wrap:wrap}}
 
+.nform{display:grid;grid-template-columns:1.2fr 1.4fr 150px auto;gap:10px;align-items:end}
+.nform select{background:none;border:0;outline:0;color:var(--ink);font-size:15px;width:100%}
+.nform select option{background:var(--thumb)}
+.nres{margin-top:14px;border-radius:18px;padding:14px 16px;background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.3);display:flex;flex-direction:column;gap:10px}
+.nres .pw{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:.04em;color:var(--ink);user-select:all}
+.nres .acts{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){.nform{grid-template-columns:1fr}}
+
 /* membri */
 .mtable{width:100%;border-collapse:collapse;font-size:14px}
 .mtable th{text-align:left;font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-weight:650;padding:6px 10px}
@@ -315,6 +323,13 @@
     <!-- UTENTI (Admin) -->
     <section id="vUtenti" hidden>
       <div class="head"><h1>Utenti<small>Ruoli: Admin senza limite di dispositivi, Supervisor 2, Operator 1</small></h1></div>
+      <div class="card glass" style="margin-bottom:14px"><h3>Aggiungi persona<small>l'account nasce già autorizzato · al primo accesso sceglie la sua password</small></h3>
+        <div class="nform">
+          <label class="field"><small>Nome e cognome</small><input id="nuNome" maxlength="60" autocomplete="off" placeholder="Mario Rossi"></label>
+          <label class="field"><small>Email</small><input id="nuEmail" type="email" autocomplete="off" autocapitalize="none" placeholder="mario@esempio.it"></label>
+          <label class="field"><small>Ruolo</small><select id="nuRuolo"><option>Operator</option><option>Supervisor</option><option>Admin</option></select></label>
+          <button class="btn btn-primary" id="nuGo">Crea</button></div>
+        <div class="nres" id="nuRes" hidden></div></div>
       <div class="card glass" id="pendCard"><h3>Registrazioni da approvare</h3><div id="pendList"></div></div>
       <div class="card glass" style="margin-top:14px"><h3>Tutti gli utenti</h3><div style="overflow:auto"><table class="mtable" id="uTable"></table></div></div>
       <div class="card glass" style="margin-top:14px"><h3>Messaggi<small>arrivano subito negli avvisi dell'app, a tutti o a una persona</small></h3>

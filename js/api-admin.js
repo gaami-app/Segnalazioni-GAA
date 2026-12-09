@@ -162,6 +162,7 @@ Object.assign(window.API, {
   },
   /** Password provvisoria (la imposta il ponte con la chiave segreta); al primo accesso il socio ne sceglie una sua */
   async adminResetPassword(_t, email) { return ponte('password_provvisoria', { email }); },
+  async createUser(_t, nome, email, ruolo) { return ponte('crea_utente', { nome, email, ruolo }); },
   async broadcast(_t, titolo, testo, minuti, a) {
     if (!String(titolo || '').trim()) throw new Error('Scrivi un titolo');
     const min = Number(minuti) || 0, row = { titolo: String(titolo).trim(), testo: String(testo || '').trim() || null,
