@@ -10,8 +10,8 @@
 <style>
 [hidden]{display:none!important}
 .dash{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
-.side{position:sticky;top:0;height:100vh;padding:18px 0 18px 18px}
-.side-in{height:100%;border-radius:26px;padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.side{position:sticky;top:0;height:100vh;height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 18px) 0 calc(env(safe-area-inset-bottom,0px) + 18px) calc(env(safe-area-inset-left,0px) + 18px)}
+.side-in{height:100%;border-radius:26px;padding:20px 14px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .brand{display:flex;align-items:center;gap:12px;padding:2px 8px 20px}
 .brand .mk{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center}
 .brand b{font:700 18px "Inter Display",-apple-system,sans-serif;letter-spacing:-.02em;display:block}
@@ -22,7 +22,7 @@
 .nav .n{margin-left:auto;font-size:12px;font-weight:650;color:var(--ink3)}
 .nav .n.hot{color:#1d1203;background:var(--amb);border-radius:999px;padding:1px 8px}
 .side .foot{margin-top:auto;padding:12px;border-radius:14px;background:rgba(var(--fg),.05);font-size:12.5px;color:var(--ink2);word-break:break-all}
-.main{padding:24px 28px 40px;min-width:0}
+.main{padding:calc(env(safe-area-inset-top,0px) + 24px) calc(env(safe-area-inset-right,0px) + 28px) calc(env(safe-area-inset-bottom,0px) + 40px) 28px;min-width:0}
 .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
 .head h1{font:700 30px/1.05 "Inter Display",-apple-system,sans-serif;letter-spacing:-.025em}
 .head h1 small{display:block;font:500 13px -apple-system,sans-serif;color:var(--ink3);letter-spacing:0;margin-top:7px}
@@ -127,8 +127,23 @@
 .bar{height:5px;border-radius:3px;background:rgba(var(--fg),.08);overflow:hidden;margin-top:12px}
 .bar i{display:block;height:100%;width:0;background:var(--amb);transition:width .3s}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}.drawer{grid-template-columns:1fr}}
-@media (max-width:760px){.dash{grid-template-columns:1fr}.side{position:static;height:auto;padding:12px 12px 0}.side-in{flex-direction:row;overflow-x:auto;padding:8px;gap:4px}.nav{width:auto;white-space:nowrap;flex:none}.brand{display:none}.side .foot{display:none}
-  .main{padding:16px}.row,.rows-head{grid-template-columns:64px 1fr 80px}.row>:nth-child(3),.rows-head>:nth-child(3),.row>:nth-child(4),.rows-head>:nth-child(4){display:none}}
+/* telefono, in verticale e in orizzontale: menu in una striscia in alto che resta sempre visibile */
+@media (max-width:760px),(max-height:520px){.dash{grid-template-columns:minmax(0,1fr)}.side{min-width:0}
+  .side{position:sticky;top:0;z-index:40;height:auto;padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 10px) 8px calc(env(safe-area-inset-left,0px) + 10px);background:linear-gradient(var(--bg) 70%,transparent)}
+  .side-in{height:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px;gap:4px;border-radius:20px;scrollbar-width:none}
+  .side-in::-webkit-scrollbar{display:none}
+  .nav{width:auto;white-space:nowrap;flex:none;padding:10px 12px}.brand{display:none}
+  .side .foot{display:flex;flex:none;margin:0;padding:0 4px;background:none;align-items:center}.side .foot #who{display:none}.side .foot #logout{margin:0!important;width:auto!important;white-space:nowrap}
+  .main{padding:12px calc(env(safe-area-inset-right,0px) + 14px) calc(env(safe-area-inset-bottom,0px) + 30px) calc(env(safe-area-inset-left,0px) + 14px)}
+  .head h1{font-size:24px}
+  .row,.rows-head{grid-template-columns:64px 1fr 80px}.row>:nth-child(3),.rows-head>:nth-child(3),.row>:nth-child(4),.rows-head>:nth-child(4){display:none}
+  .map3d{height:min(420px,70vh);touch-action:pan-y}
+  .drawer{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);width:auto;border-radius:24px}
+  .drawer .left,.drawer .right{overflow:visible;border-right:0}
+  .big-photo{min-height:200px}.big-photo img{max-height:50vh}
+  #pClose{position:fixed;z-index:6;top:calc(env(safe-area-inset-top,0px) + 18px);right:calc(env(safe-area-inset-right,0px) + 18px);width:44px;height:44px}
+  .drawer .left{padding-top:70px}}
+@media (max-width:760px){.kpis{gap:10px}.kpi .v{font-size:28px}}
 
 /* GAA */
 .login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -284,7 +299,8 @@
       <div class="head"><h1>Archivio e indice<small>Targhe e cartelle · riordino in ARCHIVIO STORICO · i lavori su Drive li fa il ponte, anche a pagina chiusa</small></h1></div>
       <div class="card glass">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <button class="btn btn-primary btn-sm" id="revGo">Controlla l'archivio</button>
+          <button class="btn btn-primary btn-sm" id="impDb">Importa dal vecchio database</button>
+          <button class="btn btn-ghost btn-sm" id="revGo">Controlla l'archivio</button>
           <button class="btn btn-ghost btn-sm" id="moveAll">Sposta tutte in Archivio Storico</button>
           <button class="btn btn-ghost btn-sm" id="renAll">Rinomina tutte con la regola GAA</button>
           <button class="btn btn-ghost btn-sm" id="impHist">Importa storico (foto già nelle cartelle)</button>
