@@ -212,3 +212,62 @@ function swipeDelete(container, { title, text, onDelete }) {
     row.querySelector('.sw-peek').onclick = e => { e.stopPropagation(); closeOthers(); to(-W); };
   });
 }
+
+/* ---------------------------------------------------------------- foto a tutto schermo: pizzica per ingrandire, trascina per spostare,
+   doppio tocco per ingrandire/tornare, X o trascina in giù (a foto non ingrandita) per chiudere */
+function zoomFoto(src) {
+  if (!src) return;
+  const host = document.createElement('div');
+  host.className = 'zv';
+  host.innerHTML = '<img alt="Foto ingrandita"><button class="zv-x" type="button" aria-label="Chiudi">×</button><div class="zv-hint">Pizzica o tocca due volte per ingrandire</div>';
+  const img = host.querySelector('img'); img.src = src;
+  document.body.appendChild(host);
+  requestAnimationFrame(() => host.classList.add('on'));
+  let s = 1, x = 0, y = 0, dy = 0;
+  const pts = new Map(); let start = null, lastTap = 0;
+  const apply = (anim) => {
+    img.style.transition = anim ? 'transform .28s cubic-bezier(.2,.9,.3,1)' : 'none';
+    img.style.transform = `translate(${x}px, ${y + dy}px) scale(${s})`;
+    host.style.background = `rgba(0,0,0,${s === 1 ? Math.max(.35, .94 - Math.abs(dy) / 500) : .94})`;
+  };
+  const limits = () => {                       // la foto ingrandita non esce dallo schermo
+    const r = img.getBoundingClientRect(), w = r.width / s, h = r.height / s;
+    const mx = Math.max(0, (w * s - innerWidth) / 2), my = Math.max(0, (h * s - innerHeight) / 2);
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+  };
+  const close = () => { host.classList.remove('on'); setTimeout(() => host.remove(), 220); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  host.querySelector('.zv-x').onclick = e => { e.stopPropagation(); close(); };
+  host.addEventListener('pointerdown', e => {
+    if (e.target.closest('.zv-x')) return;
+    host.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const now = Date.now();
+    if (pts.size === 1 && now - lastTap < 280) {          // doppio tocco: ingrandisce dove tocchi, o torna normale
+      if (s > 1) { s = 1; x = y = 0; } else { s = 2.5; x = (innerWidth / 2 - e.clientX) * 1.5; y = (innerHeight / 2 - e.clientY) * 1.5; limits(); }
+      apply(true); lastTap = 0; start = null; return;
+    }
+    lastTap = now;
+    const p = [...pts.values()];
+    start = { s, x, y, d: p.length > 1 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0, cx: p.length > 1 ? (p[0].x + p[1].x) / 2 : p[0].x, cy: p.length > 1 ? (p[0].y + p[1].y) / 2 : p[0].y };
+  });
+  host.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = [...pts.values()];
+    if (p.length > 1 && start.d) {
+      const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), cx = (p[0].x + p[1].x) / 2, cy = (p[0].y + p[1].y) / 2;
+      s = Math.min(6, Math.max(1, start.s * d / start.d));
+      x = start.x + (cx - start.cx); y = start.y + (cy - start.cy);
+    } else if (start.s > 1) { x = start.x + (p[0].x - start.cx); y = start.y + (p[0].y - start.cy); limits(); }
+    else dy = p[0].y - start.cy;                             // foto normale: trascinando in giù si chiude
+    apply(false);
+  });
+  const end = e => {
+    pts.delete(e.pointerId);
+    if (pts.size) { const p = [...pts.values()][0]; start = { s, x, y, d: 0, cx: p.x - x + x, cy: p.y }; start.cx = p.x; return; }
+    if (s <= 1.02) { s = 1; x = y = 0; if (Math.abs(dy) > 110) return close(); }
+    dy = 0; limits(); apply(true); start = null;
+  };
+  host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
+}

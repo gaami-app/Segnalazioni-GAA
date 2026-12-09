@@ -185,6 +185,7 @@ function renderSel() {
   showPhoto();
   T('reportHistory', s.id).then(h => { $('#pHist').innerHTML = h.length ? '<div class="lbl" style="margin:6px 0 2px">Modifiche</div>' + h.map(x => `<div>${esc(fmtDate(x.data))} · ${esc(x.chi)} · ${esc(x.dettaglio)}</div>`).join('') : ''; }).catch(() => {});
 }
+document.addEventListener('click', e => { const im = e.target.closest && e.target.closest('#bigPhoto img'); if (im) zoomFoto(im.src); });
 async function showFile(id) {
   const box = $('#bigPhoto'); box.innerHTML = '<span class="spinner"></span>';
   if (!D.photoCache[id]) D.photoCache[id] = await T('photo', id).catch(() => '');

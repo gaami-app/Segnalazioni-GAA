@@ -213,7 +213,10 @@ window.API = {
     } catch (e) { return () => {}; }
   },
   async myNotifications() {
-    const { data } = await ok(sb.from('messaggi').select('id,creato,titolo,testo,scade,destinatario').order('creato', { ascending: false }).limit(30));
+    // anche un Admin, nell'app, vede solo i messaggi per tutti e quelli per lui (in dashboard li vede tutti)
+    const me = await utenteId();
+    const { data } = await ok(sb.from('messaggi').select('id,creato,titolo,testo,scade,destinatario')
+      .or('destinatario.is.null,destinatario.eq.' + me).order('creato', { ascending: false }).limit(30));
     const now = Date.now();   // i messaggi scaduti spariscono anche se l'app è rimasta aperta
     return data.filter(m => !m.scade || new Date(m.scade).getTime() > now).map(m => ({ id: String(m.id), data: m.creato, titolo: m.titolo, testo: m.testo || '', personale: !!m.destinatario }));
   }

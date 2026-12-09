@@ -141,3 +141,12 @@ a.btn{color:inherit;text-decoration:none}
 .ask-no{background:rgba(var(--fg),.1);color:var(--ink)}
 .ask-yes{background:var(--crit);color:#fff}
 @media (prefers-reduced-motion:reduce){.ask,.ask-box{transition:none}}
+
+.zv{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;touch-action:none;opacity:0;transition:opacity .2s;overscroll-behavior:contain}
+.zv.on{opacity:1}
+.zv img{max-width:100vw;max-height:100vh;max-height:100dvh;object-fit:contain;transform-origin:center;user-select:none;-webkit-user-drag:none;will-change:transform}
+.zv-x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px)}
+.zv-hint{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;text-align:center;color:rgba(255,255,255,.7);font-size:13px;pointer-events:none;animation:zvh 3s forwards}
+@keyframes zvh{0%,70%{opacity:1}100%{opacity:0}}
+.zoomable{cursor:zoom-in}
+@media (prefers-reduced-motion:reduce){.zv,.zv img{transition:none!important}}

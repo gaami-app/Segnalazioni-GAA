@@ -83,7 +83,7 @@ function parseStamp(text) {
     if ((k = raw.match(KW))) s = raw.slice(k.index).replace(/^(\w+)[\-.]+/, '$1 ');
     else if ((k = raw.match(/\b\d{5}\s+[A-ZÀ-Ú][a-zà-ú']+/))) s = raw.slice(k.index);
     else if (/\bmilano\b/i.test(raw)) s = raw.slice(raw.search(/milano/i));
-    if (s) pick.push(s.replace(/[^\wÀ-ú'\/., ]/g, ' ').replace(/\s{2,}/g, ' ').replace(/[\s.,]+$/, '').replace(/\s+\S$/, '').trim());
+    if (s && (s.match(/[A-Za-zÀ-ú]/g) || []).length >= 5) pick.push(s.replace(/[^\wÀ-ú'\/., ]/g, ' ').replace(/\s{2,}/g, ' ').replace(/[\s.,]+$/, '').replace(/\s+\S$/, '').trim());
     if (pick.length === 2) break;
   }
   return { date, addr: pick.join(', ').slice(0, 160) };
