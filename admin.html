@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>Segnalazioni GAA · Dashboard</title>
+<link rel="icon" href="img/icona-192.png">
+<link rel="stylesheet" href="css/stile.css">
+<style>
+[hidden]{display:none!important}
+.dash{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+.side{position:sticky;top:0;height:100vh;padding:18px 0 18px 18px}
+.side-in{height:100%;border-radius:26px;padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:12px;padding:2px 8px 20px}
+.brand .mk{width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center}
+.brand b{font:700 18px "Inter Display",-apple-system,sans-serif;letter-spacing:-.02em;display:block}
+.brand small{font-size:11.5px;color:var(--ink3)}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;font-weight:550;font-size:14.5px;color:var(--ink2);text-align:left;width:100%;transition:background .15s,transform 100ms}
+.nav:active{transform:scale(.98)}
+.nav[aria-current="page"]{color:var(--ink);background:rgba(var(--fg),.09);box-shadow:inset 0 1px 0 rgba(var(--fg),.12)}
+.nav .n{margin-left:auto;font-size:12px;font-weight:650;color:var(--ink3)}
+.nav .n.hot{color:#1d1203;background:var(--amb);border-radius:999px;padding:1px 8px}
+.side .foot{margin-top:auto;padding:12px;border-radius:14px;background:rgba(var(--fg),.05);font-size:12.5px;color:var(--ink2);word-break:break-all}
+.main{padding:24px 28px 40px;min-width:0}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.head h1{font:700 30px/1.05 "Inter Display",-apple-system,sans-serif;letter-spacing:-.025em}
+.head h1 small{display:block;font:500 13px -apple-system,sans-serif;color:var(--ink3);letter-spacing:0;margin-top:7px}
+.head .sp{flex:1}
+.ctl{height:42px;border-radius:13px;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink2)}
+.ctl input,.ctl select{background:none;border:0;outline:0;color:var(--ink);font-size:14px;min-width:0}
+.ctl select option{background:var(--thumb)}
+
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+.kpi{border-radius:22px;padding:16px 18px}
+.kpi .l{font-size:13px;color:var(--ink2)}
+.kpi .v{font:700 34px/1 "Inter Display",-apple-system,sans-serif;letter-spacing:-.03em;margin-top:10px}
+.kpi .s{font-size:12.5px;color:var(--ink3);margin-top:8px}
+.card{border-radius:24px;padding:18px 20px;position:relative;min-width:0}
+.card h3{font-size:16px;font-weight:650;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card h3 small{font-size:12.5px;font-weight:500;color:var(--ink3);margin-left:auto}
+.grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-top:14px}
+.grid3{display:grid;grid-template-columns:1.3fr .7fr 1fr;gap:14px;margin-top:14px}
+
+/* elenco segnalazioni */
+.rows{display:flex;flex-direction:column;gap:4px}
+.row{display:grid;grid-template-columns:76px minmax(0,1.3fr) minmax(0,1fr) 120px 90px;gap:14px;align-items:center;padding:8px 10px;border-radius:16px;text-align:left;width:100%;transition:background .12s}
+.row:hover{background:rgba(var(--fg),.06)}
+.row .thumb{width:76px;height:54px;border-radius:11px;background:var(--thumb) center/cover no-repeat}
+.row .s{font-size:12.5px;color:var(--ink3);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .c{font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t{font-size:12.5px;color:var(--ink2);text-align:right}
+.rows-head{display:grid;grid-template-columns:76px minmax(0,1.3fr) minmax(0,1fr) 120px 90px;gap:14px;padding:0 10px 6px;font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-weight:650}
+
+/* avvisi */
+.alerts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:14px}
+.al{border-radius:20px;padding:14px 16px;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;text-align:left;width:100%}
+.al .ic{grid-row:span 3;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center}
+.al .lv{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.al .tt{font-weight:650;font-size:15px}
+.al .dd{font-size:12.5px;color:var(--ink2)}
+.al.critico{box-shadow:inset 0 1px 0 rgba(var(--fg),.2),0 0 0 1px rgba(220,60,61,.55)}
+.al.critico .ic{background:rgba(220,60,61,.18)} .al.critico .lv{color:#ff8a8b}
+.al.attenzione .ic{background:rgba(251,179,21,.16)} .al.attenzione .lv{color:var(--warn)}
+.al.info .ic{background:rgba(143,180,255,.16)} .al.info .lv{color:var(--info)}
+
+/* grafici */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.axis{font-size:11px;fill:var(--ink3)}
+.tip{position:absolute;pointer-events:none;border-radius:12px;padding:8px 12px;font-size:12px;color:var(--ink2);white-space:nowrap;z-index:5;transform:translate(-50%,-100%);opacity:0;transition:opacity .12s}
+.tip b{display:block;color:var(--ink);font-size:14px}
+.hbar{display:grid;grid-template-columns:auto 1fr 34px;gap:10px;align-items:center;font-size:13px;font-weight:600;margin-bottom:12px;text-align:left;width:100%}
+.hbar .tr{height:10px;border-radius:0 4px 4px 0;background:var(--amb);min-width:3px}
+.legend{display:flex;flex-direction:column;gap:9px;font-size:13px;color:var(--ink2);margin-top:10px}
+.legend div{display:flex;align-items:center;gap:10px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.legend b{margin-left:auto;color:var(--ink)}
+
+/* mappa 3D */
+.map3d{height:620px;position:relative;perspective:1400px;perspective-origin:50% 10%;overflow:hidden;border-radius:20px;touch-action:none;cursor:grab}
+.map3d:active{cursor:grabbing}
+.plane{position:absolute;left:50%;top:60%;width:900px;height:900px;margin:-450px 0 0 -450px;transform-style:preserve-3d}
+.plane svg{position:absolute;inset:0}
+.col{position:absolute;transform-style:preserve-3d;width:0;height:0}
+.col .f1,.col .f2{position:absolute;left:-8px;bottom:0;width:16px;transform-origin:50% 100%;background:linear-gradient(0deg,rgba(246,167,35,.15),rgba(255,190,80,.95));border-radius:3px 3px 0 0}
+.col .f1{transform:rotateX(-90deg)} .col .f2{transform:rotateX(-90deg) rotateY(90deg)}
+.col .base{position:absolute;left:-18px;top:-18px;width:36px;height:36px;border-radius:50%;background:radial-gradient(circle,rgba(246,167,35,.55),transparent 70%)}
+.col .lab{position:absolute;left:0;top:0;transform-style:preserve-3d}
+.col .lab>div{transform:translate(-50%,-100%);white-space:nowrap;font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px}
+.map-hint{position:absolute;left:16px;bottom:14px;font-size:12px;color:var(--ink3);z-index:3}
+
+/* membri */
+.mtable{width:100%;border-collapse:collapse;font-size:14px}
+.mtable th{text-align:left;font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-weight:650;padding:6px 10px}
+.mtable td{padding:10px;border-top:1px solid rgba(var(--fg),.06);vertical-align:middle}
+.mtable td .btn{margin-left:6px}
+
+/* scheda targa */
+.drawer-host{position:fixed;inset:0;z-index:100}
+.drawer-host .scrim{position:absolute;inset:0;background:rgba(3,6,14,.6)}
+.drawer{position:absolute;top:14px;right:14px;bottom:14px;width:min(1100px,calc(100vw - 28px));border-radius:30px;display:grid;grid-template-columns:1.15fr 1fr;overflow:hidden;
+  animation:drawerIn .45s var(--spring) both}
+@keyframes drawerIn{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+.drawer .left{padding:18px;display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto;border-right:1px solid rgba(var(--fg),.07)}
+.drawer .right{padding:22px;display:flex;flex-direction:column;gap:14px;overflow:auto}
+.big-photo{border-radius:20px;overflow:hidden;background:#000;position:relative;min-height:300px;display:flex;align-items:center;justify-content:center}
+.big-photo img{max-width:100%;max-height:58vh;display:block}
+.seg{display:inline-flex;padding:4px;border-radius:13px;gap:2px}
+.seg button{padding:7px 12px;border-radius:9px;font-size:13px;font-weight:600;color:var(--ink2)}
+.seg button[aria-pressed="true"]{background:var(--seg-on);color:var(--seg-on-ink)}
+.strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.strip button{flex:none;width:92px;border-radius:12px;overflow:hidden;opacity:.7;outline:2px solid transparent;transition:opacity .15s}
+.strip button[aria-pressed="true"]{opacity:1;outline-color:var(--amb)}
+.strip .thumb{width:92px;height:64px;background:var(--thumb) center/cover}
+.strip small{display:block;font-size:11px;color:var(--ink2);padding:4px 2px}
+.box{border-radius:18px;padding:14px 16px;background:rgba(var(--fg),.05);border:1px solid rgba(var(--fg),.07)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:14px}
+.kv dt{color:var(--ink3)} .kv dd{text-align:right;word-break:break-word}
+.hist{font-size:12.5px;color:var(--ink2);display:flex;flex-direction:column;gap:6px}
+.att{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(var(--fg),.06);font-size:13.5px}
+.att a{color:var(--amb2);text-decoration:none;font-weight:600}
+.drop{border:2px dashed rgba(var(--fg),.16);border-radius:18px;padding:26px;text-align:center;color:var(--ink2);cursor:pointer;transition:border-color .15s}
+.drop.on{border-color:var(--amb);color:var(--ink)}
+.log{font-size:13px;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.log .ok{color:var(--ok)} .log .err{color:var(--crit)} .log .dup{color:var(--warn)}
+.bar{height:5px;border-radius:3px;background:rgba(var(--fg),.08);overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--amb);transition:width .3s}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}.drawer{grid-template-columns:1fr}}
+@media (max-width:760px){.dash{grid-template-columns:1fr}.side{position:static;height:auto;padding:12px 12px 0}.side-in{flex-direction:row;overflow-x:auto;padding:8px;gap:4px}.nav{width:auto;white-space:nowrap;flex:none}.brand{display:none}.side .foot{display:none}
+  .main{padding:16px}.row,.rows-head{grid-template-columns:64px 1fr 80px}.row>:nth-child(3),.rows-head>:nth-child(3),.row>:nth-child(4),.rows-head>:nth-child(4){display:none}}
+
+/* GAA */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-card{width:min(420px,100%);border-radius:28px;padding:28px;display:flex;flex-direction:column;gap:12px}
+.login-card h1{font:700 26px "Inter Display",-apple-system,sans-serif;letter-spacing:-.02em}
+.vbox{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.esito{border-radius:18px;padding:14px 18px;font-weight:600;display:flex;align-items:center;gap:12px}
+.esito.ok{background:rgba(52,211,153,.12);color:var(--ok)} .esito.half{background:rgba(251,179,21,.14);color:var(--warn)} .esito.no{background:rgba(143,180,255,.14);color:var(--info)}
+.qtable{width:100%;border-collapse:collapse;font-size:13.5px}
+.qtable td,.qtable th{padding:8px;border-top:1px solid rgba(var(--fg),.06);vertical-align:middle;text-align:left}
+.qtable th{font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;border-top:0}
+.qtable input,.qtable select{background:var(--field);border:1px solid rgba(var(--fg),.1);border-radius:9px;padding:6px 8px;color:var(--ink);font-size:13.5px;width:100%}
+.qtable .th{width:64px;height:48px;border-radius:9px;background:var(--thumb) center/cover}
+.st{font-size:12.5px;font-weight:600}
+.st.ok{color:var(--ok)} .st.err{color:var(--crit)} .st.dup{color:var(--warn)} .st.run{color:var(--info)}
+.alist{display:flex;flex-direction:column}
+.arow{display:grid;grid-template-columns:22px 150px 1fr auto;gap:12px;padding:10px 8px;border-top:1px solid rgba(var(--fg),.06);align-items:start;font-size:13.5px}
+.arow.unread{background:rgba(246,167,35,.05)} .arow .t{font-weight:650} .arow .d{color:var(--ink2);font-size:12.5px;margin-top:2px;word-break:break-word}
+.arow .acts{display:flex;gap:4px} .arow .acts button{font-size:12px;padding:4px 8px;border-radius:8px;color:var(--ink2)}
+.arow .acts button:hover{background:rgba(var(--fg),.08)}
+.star{color:var(--ink3)} .star.on{color:var(--amb)}
+.issue{display:grid;grid-template-columns:200px 1fr auto;gap:12px;padding:9px 6px;border-top:1px solid rgba(var(--fg),.06);font-size:13.5px;align-items:center}
+.flags{display:flex;flex-wrap:wrap;gap:6px}
+.vform{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (max-width:760px){.vbox,.vform{grid-template-columns:1fr}.arow{grid-template-columns:22px 1fr}.arow>:nth-child(2){display:none}.issue{grid-template-columns:1fr}}
+</style>
+</head>
+<body class="stage">
+
+<div class="login-wrap" id="vLogin" hidden>
+  <form class="login-card glass" onsubmit="return false" autocomplete="on">
+    <h1>Segnalazioni GAA</h1><p class="muted" style="margin-top:-6px">Dashboard · Admin e Supervisor</p>
+    <label class="field"><small>Email</small><input id="lEmail" type="email" autocomplete="username" autocapitalize="none"></label>
+    <label class="field"><small>Password</small><input id="lPw" type="password" autocomplete="current-password"></label>
+    <button class="btn btn-primary" id="lGo" type="submit">Entra</button>
+    <p class="faint" style="font-size:12.5px">Password dimenticata? Usa "Password dimenticata" nell'app, poi rientra qui.</p>
+  </form>
+</div>
+
+<div class="dash" id="vDash" hidden>
+  <aside class="side"><div class="side-in glass-dark keep-dark">
+    <div class="brand"><div class="mk glass"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffcf6b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="7" y="10" width="10" height="4" rx="1"/></svg></div>
+      <div><b>GAA Milano</b><small>Segnalazioni</small></div></div>
+    <button class="nav" data-view="Segnalazioni" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Segnalazioni</button>
+    <button class="nav" data-view="Verifica"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Verifica targa</button>
+    <button class="nav" data-view="Multiplo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 21h14"/></svg>Caricamento multiplo</button>
+    <button class="nav" data-view="Analisi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analisi e avvisi</button>
+    <button class="nav" data-view="Mappa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mappa</button>
+    <button class="nav admin-only" data-view="Notifiche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Notifiche<span class="n" id="nNotif"></span></button>
+    <button class="nav admin-only" data-view="Utenti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 22 19"/></svg>Utenti<span class="n" id="nUsers"></span></button>
+    <button class="nav admin-only" data-view="Archivio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v13H3zM2 3h20v4H2zM10 12h4"/></svg>Archivio e indice</button>
+    <div class="foot"><div id="who" style="margin-bottom:8px"></div>
+      <button class="btn btn-ghost btn-sm" id="logout" style="margin-top:10px;width:100%">Esci</button></div>
+  </div></aside>
+
+  <main class="main">
+    <!-- SEGNALAZIONI -->
+    <section id="vSegnalazioni">
+      <div class="head"><h1>Segnalazioni<small id="subRep"></small></h1><span class="sp"></span>
+        <label class="ctl glass" style="width:220px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fQ" placeholder="Cerca una targa" autocomplete="off"></label>
+        <label class="ctl glass">Operatore <select id="fOp"><option value="">Tutti</option></select></label>
+        <label class="ctl glass">Modo <select id="fMod"><option value="">Tutti</option></select></label>
+        <label class="ctl glass">Dal <input type="date" id="fDa"></label>
+        <label class="ctl glass">Al <input type="date" id="fA"></label>
+        <label class="ctl glass"><input type="checkbox" id="fNoT"> Senza targa</label>
+      </div>
+      <div class="kpis" id="kpis"></div>
+      <div class="card glass">
+        <div class="rows-head"><span></span><span>Targa · luogo</span><span>Operatore · modo</span><span>Data foto</span><span style="text-align:right">Ricevuta</span></div>
+        <div class="rows" id="rows"></div>
+        <div style="display:flex;justify-content:center;margin-top:10px"><button class="btn btn-ghost btn-sm" id="more" hidden>Mostra altre</button></div>
+      </div>
+    </section>
+
+    <!-- VERIFICA TARGA -->
+    <section id="vVerifica" hidden>
+      <div class="head"><h1>Verifica targa<small>Cerca una targa: se manca o è incompleta, compila i dati del veicolo</small></h1></div>
+      <div class="card glass">
+        <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+          <label class="field" style="width:260px"><small>Targa</small><input id="vqT" maxlength="10" autocomplete="off" style="text-transform:uppercase;font-weight:700;letter-spacing:.06em"></label>
+          <button class="btn btn-primary btn-sm" id="vqGo" style="height:52px">Verifica</button>
+        </div>
+        <div id="vqOut" style="margin-top:16px"></div>
+      </div>
+      <div class="card glass" style="margin-top:14px"><h3>Targhe non segnalate da tempo<small><select id="staleM" class="ctl" style="height:32px"><option value="3">da 3 mesi</option><option value="6" selected>da 6 mesi</option><option value="12">da 12 mesi</option></select></small></h3><div id="staleList" class="faint">Carico…</div></div>
+    </section>
+
+    <!-- CARICAMENTO MULTIPLO -->
+    <section id="vMultiplo" hidden>
+      <div class="head"><h1>Caricamento multiplo<small>Più foto e più targhe insieme. Ogni foto va nella cartella della sua targa.</small></h1></div>
+      <div class="card glass">
+        <div class="drop" id="drop"><b style="color:var(--amb2)">Trascina qui le foto</b> oppure clicca per sceglierle<br>
+          <span class="faint" style="font-size:13px">Leggo data e luogo dal timbro e la targa dal nome del file (o con "Analizza con AI"). Controlla la tabella prima di caricare. Le foto già presenti vengono scartate.</span>
+          <input type="file" id="mFiles" accept="image/*" multiple hidden></div>
+        <div style="display:flex;gap:10px;align-items:center;margin:14px 0;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" id="mUpload" disabled>Carica quelle con la targa</button>
+          <button class="btn btn-ghost btn-sm admin-only" id="mAiAll" disabled>Analizza con AI quelle senza targa</button>
+          <span class="faint" id="mInfo" style="font-size:13px"></span>
+        </div>
+        <div style="overflow:auto"><table class="qtable" id="mTable"></table></div>
+      </div>
+    </section>
+
+    <!-- ANALISI -->
+    <section id="vAnalisi" hidden>
+      <div class="head"><h1>Analisi e avvisi<small>Avvisi controllati ogni ora · i critici arrivano anche per mail agli Admin</small></h1><span class="sp"></span>
+        <label class="ctl glass">Periodo <select id="aDays"><option value="7">7 giorni</option><option value="30" selected>30 giorni</option><option value="90">90 giorni</option><option value="365">12 mesi</option></select></label></div>
+      <div class="alerts" id="alerts"></div>
+      <div class="grid2">
+        <div class="card glass"><h3>Segnalazioni al giorno<small id="perDaySub"></small></h3><div class="chart" id="chDays"></div></div>
+        <div class="card glass"><h3>Quando succede<small>giorno e ora della foto</small></h3><div class="chart" id="chHeat"></div></div>
+      </div>
+      <div class="grid3">
+        <div class="card glass"><h3>Targhe più segnalate</h3><div id="chPlates"></div></div>
+        <div class="card glass"><h3>Chi ha autorizzato<small>segnalazioni</small></h3><div class="chart" id="chDonut"></div></div>
+        <div class="card glass"><h3>Classifica operatori</h3><div id="chMembers"></div></div>
+      </div>
+      <div class="card glass" style="margin-top:14px"><h3>Cosa è stato osservato<small>segnalazioni con la spunta</small></h3><div id="chFlags"></div></div>
+    </section>
+
+    <!-- MAPPA -->
+    <section id="vMappa" hidden>
+      <div class="head"><h1>Mappa<small>Solo segnalazioni con posizione GPS · altezza = numero di segnalazioni · trascina per ruotare</small></h1><span class="sp"></span>
+        <label class="ctl glass">Periodo <select id="mDays"><option value="30">30 giorni</option><option value="90">90 giorni</option><option value="365" selected>12 mesi</option><option value="3650">Tutto</option></select></label></div>
+      <div class="card glass" style="padding:0"><div class="map3d keep-dark" id="map"><div class="plane" id="plane"></div><div class="map-hint">Distanze dal Duomo in scala compressa, per far stare anche gli aeroporti</div></div></div>
+    </section>
+
+    <!-- NOTIFICHE (Admin) -->
+    <section id="vNotifiche" hidden>
+      <div class="head"><h1>Notifiche<small id="notSub"></small></h1><span class="sp"></span>
+        <label class="ctl glass"><input type="checkbox" id="nUnread"> Solo non lette</label>
+        <label class="ctl glass"><input type="checkbox" id="nImp"> Solo importanti</label>
+        <label class="ctl glass">Tipo <select id="nTipo"><option value="">Tutti</option></select></label>
+        <button class="btn btn-ghost btn-sm" id="nAllRead">Segna tutte come lette</button></div>
+      <div class="card glass"><div class="alist" id="nList"></div></div>
+    </section>
+
+    <!-- UTENTI (Admin) -->
+    <section id="vUtenti" hidden>
+      <div class="head"><h1>Utenti<small>Ruoli: Admin senza limite di dispositivi, Supervisor 2, Operator 1</small></h1></div>
+      <div class="card glass" id="pendCard"><h3>Registrazioni da approvare</h3><div id="pendList"></div></div>
+      <div class="card glass" style="margin-top:14px"><h3>Tutti gli utenti</h3><div style="overflow:auto"><table class="mtable" id="uTable"></table></div></div>
+      <div class="card glass" style="margin-top:14px"><h3>Messaggio a tutti<small>compare negli avvisi dell'app</small></h3>
+        <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end">
+          <label class="field"><small>Titolo</small><input id="bTitle" maxlength="80" placeholder="Es. Occhio a Linate"></label>
+          <label class="field"><small>Messaggio</small><input id="bText" maxlength="500"></label>
+          <button class="btn btn-primary" id="bSend">Invia</button></div>
+        <div class="hist" id="bList" style="margin-top:12px"></div></div>
+    </section>
+
+    <!-- ARCHIVIO E INDICE (Admin) -->
+    <section id="vArchivio" hidden>
+      <div class="head"><h1>Archivio e indice<small>Targhe e cartelle · riordino in ARCHIVIO STORICO · i lavori su Drive li fa il ponte, anche a pagina chiusa</small></h1></div>
+      <div class="card glass">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary btn-sm" id="revGo">Controlla l'archivio</button>
+          <button class="btn btn-ghost btn-sm" id="moveAll">Sposta tutte in Archivio Storico</button>
+          <button class="btn btn-ghost btn-sm" id="renAll">Rinomina tutte con la regola GAA</button>
+          <button class="btn btn-ghost btn-sm" id="impHist">Importa storico (foto già nelle cartelle)</button>
+          <span class="faint" id="revInfo" style="font-size:13px"></span>
+        </div>
+        <div id="revOut" style="margin-top:14px"></div>
+      </div>
+      <div class="card glass" style="margin-top:14px"><h3>Lavori del ponte Drive</h3><div id="migOut" class="faint">Carico…</div></div>
+    </section>
+  </main>
+</div>
+
+<!-- SCHEDA TARGA -->
+<div class="drawer-host" id="plateHost" hidden role="dialog" aria-modal="true">
+  <div class="scrim"></div>
+  <div class="drawer glass-dark">
+    <div class="left">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="seg glass" id="photoSeg"><button aria-pressed="true" data-k="ann">Con data</button><button aria-pressed="false" data-k="orig">Originale</button></div>
+        <span style="flex:1"></span><a class="btn btn-ghost btn-sm" id="openDrive" target="_blank" rel="noopener">Apri cartella su Drive</a>
+      </div>
+      <div class="big-photo" id="bigPhoto"><span class="faint">Nessuna foto</span></div>
+      <div class="strip" id="strip"></div>
+      <details class="box"><summary style="cursor:pointer;font-weight:600">Altri file nella cartella (foto migrate)</summary><div id="pFiles" class="hist" style="margin-top:8px"></div></details>
+    </div>
+    <div class="right">
+      <div style="display:flex;align-items:center;gap:14px"><span id="pPlate"></span><span style="flex:1"></span>
+        <button class="icon-btn glass" id="pClose" aria-label="Chiudi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="muted" id="pSummary"></div>
+      <div class="box"><div class="lbl" style="margin-bottom:8px">Veicolo (Indice)</div><div id="pVeh"></div></div>
+      <div class="box" id="pRepBox"><div class="lbl" style="margin-bottom:8px">Segnalazione selezionata</div><dl class="kv" id="pKv"></dl>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+          <label class="field"><small>Targa</small><input id="eTarga" maxlength="10"></label>
+          <label class="field"><small>Luogo</small><input id="eLuogo"></label></div>
+        <label class="field" style="margin-top:8px"><small>Note</small><input id="eNota"></label>
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:center"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px">La foto non si modifica. Ogni correzione va nelle notifiche.</span></div>
+        <div class="hist" id="pHist" style="margin-top:10px"></div>
+        <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--ink3);margin-top:8px" id="pHash"></div></div>
+      <div class="box"><div class="lbl" style="margin-bottom:8px">Fascicolo per l'esposto</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" id="dosDown">Scarica il fascicolo PDF</button>
+          <button class="btn btn-ghost btn-sm" id="dosSave">Salvalo nella cartella</button>
+          <button class="btn btn-ghost btn-sm" id="dosMerge">Unisci a un esposto…</button>
+          <input type="file" id="dosFile" accept="application/pdf" hidden></div></div>
+      <div class="box"><div class="lbl" style="margin-bottom:8px">Allegati e note</div><div id="pAtt"></div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:10px">
+          <label class="field"><small>Titolo o nota</small><input id="aNote"></label>
+          <div style="display:flex;gap:8px;align-items:end"><button class="btn btn-ghost btn-sm" id="aFileBtn">Aggiungi file</button><button class="btn btn-ghost btn-sm" id="aNoteBtn">Salva nota</button></div>
+          <input type="file" id="aFile" hidden accept=".pdf,.doc,.docx,.xlsx,.txt,image/*"></div></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/utilita.js"></script>
+<script src="js/ocr.js"></script>
+<script src="js/calcoli.js"></script>
+<script src="js/api.js"></script>
+<script src="js/api-admin.js"></script>
+<script src="js/grafici.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

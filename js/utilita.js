@@ -1,0 +1,214 @@
+
+/* Segnalazioni GAA — funzioni comuni del browser (app e dashboard) */
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+
+/** Chiama una funzione dell'archivio (vedi api.js) e restituisce una Promise */
+function run(fn, ...args) {
+  if (!window.API || !API[fn]) return Promise.reject(new Error('Funzione non disponibile: ' + fn));
+  try { return Promise.resolve(API[fn](...args)); } catch (e) { return Promise.reject(e); }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function prettyPlate(t) {
+  const m = String(t || '').match(/^([A-Z]{2})(\d{3})([A-Z]{2})$/);
+  return m ? `${m[1]} ${m[2]} ${m[3]}` : String(t || '');
+}
+
+/** Targa disegnata come quella vera */
+function plateHtml(t, h) {
+  const txt = t ? esc(prettyPlate(t)) : 'SENZA TARGA';
+  return `<span class="plate${t ? '' : ' noplate'}" style="--ph:${h || 30}px"><span class="eu">I</span><span class="tx">${txt}</span><span class="pr"></span></span>`;
+}
+
+const PLATE_RE = /[A-HJ-NPR-TV-Z]{2}[0-9]{3}[A-HJ-NPR-TV-Z]{2}/;
+function normPlate(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); }
+
+function toast(msg, kind) {
+  let wrap = $('.toast-wrap');
+  if (!wrap) { wrap = document.createElement('div'); wrap.className = 'toast-wrap'; wrap.setAttribute('role', 'status'); document.body.appendChild(wrap); }
+  const t = document.createElement('div');
+  t.className = 'toast glass';
+  const color = kind === 'err' ? 'var(--crit)' : kind === 'ok' ? 'var(--ok)' : 'var(--amb)';
+  t.innerHTML = `<span class="dot" style="background:${color}"></span><span></span>`;
+  t.lastChild.textContent = msg;
+  wrap.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 260); }, kind === 'err' ? 5000 : 3000);
+}
+
+function store(k, v) {
+  try { if (v === undefined) return JSON.parse(localStorage.getItem('gaa.' + k)); if (v === null) localStorage.removeItem('gaa.' + k); else localStorage.setItem('gaa.' + k, JSON.stringify(v)); }
+  catch (e) { return null; }
+}
+
+function fmtDate(s) {
+  const d = new Date(String(s).replace(' ', 'T'));
+  if (isNaN(d)) return String(s || '');
+  return d.toLocaleString('it-IT', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function ago(s) {
+  const d = new Date(String(s).replace(' ', 'T')); if (isNaN(d)) return '';
+  const m = Math.round((Date.now() - d) / 60000);
+  if (m < 1) return 'adesso'; if (m < 60) return m + ' min fa';
+  const h = Math.round(m / 60); if (h < 24) return h + ' h fa';
+  const g = Math.round(h / 24); return g === 1 ? 'ieri' : g + ' giorni fa';
+}
+
+
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Molla (stile Apple: smorzamento ~ 1, risposta ~0.35 s) ---------- */
+function spring({ from, to, velocity = 0, response = 0.35, damping = 1, onUpdate, onDone }) {
+  if (reduceMotion()) { onUpdate(to); onDone && onDone(); return { stop() {} }; }
+  const k = Math.pow(2 * Math.PI / response, 2), c = 4 * Math.PI * damping / response;
+  let x = from, v = velocity, last = performance.now(), raf, stopped = false;
+  function step(now) {
+    if (stopped) return;
+    const dt = Math.min(0.032, (now - last) / 1000); last = now;
+    const a = -k * (x - to) - c * v; v += a * dt; x += v * dt;
+    onUpdate(x);
+    if (Math.abs(v) < 2 && Math.abs(x - to) < 0.5) { onUpdate(to); onDone && onDone(); return; }
+    raf = requestAnimationFrame(step);
+  }
+  raf = requestAnimationFrame(step);
+  return { stop() { stopped = true; cancelAnimationFrame(raf); }, get value() { return x; }, get velocity() { return v; } };
+}
+
+/* ---------- Pannello dal basso che segue il dito ---------- */
+function Sheet(el, { onClose } = {}) {
+  const panel = el.querySelector('.sheet');
+  const scrim = el.querySelector('.scrim');
+  let y = 0, anim = null, h = 0, drag = null;
+  const set = v => { y = v; panel.style.transform = `translateY(${Math.max(v, -40)}px)`; scrim.style.opacity = String(Math.max(0, 1 - v / (h || 1))); };
+  function open() {
+    el.hidden = false; h = panel.offsetHeight; anim && anim.stop();
+    set(h); anim = spring({ from: h, to: 0, response: 0.4, onUpdate: set });
+    const f = panel.querySelector('[autofocus]'); f && setTimeout(() => f.focus(), 250);
+  }
+  function close(vel) {
+    anim && anim.stop(); h = panel.offsetHeight;
+    anim = spring({ from: y, to: h, velocity: vel || 0, response: 0.3, onUpdate: set, onDone: () => { el.hidden = true; onClose && onClose(); } });
+  }
+  const grab = panel.querySelector('.grab-zone') || panel;
+  grab.addEventListener('pointerdown', e => {
+    if (e.target.closest('input,textarea,select,button,a,.no-drag')) return;
+    anim && anim.stop(); drag = { id: e.pointerId, y0: e.clientY - y, hist: [[e.timeStamp, e.clientY]], moved: false };
+    grab.setPointerCapture(e.pointerId);
+  });
+  grab.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    let v = e.clientY - drag.y0;
+    if (Math.abs(v - y) > 4) drag.moved = true;
+    if (v < 0) v = -(40 * -v) / (40 + -v); // resistenza in alto
+    set(v);
+    drag.hist.push([e.timeStamp, e.clientY]); if (drag.hist.length > 5) drag.hist.shift();
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const hs = drag.hist, a = hs[0], b = hs[hs.length - 1];
+    const vel = b[0] > a[0] ? (b[1] - a[1]) / ((b[0] - a[0]) / 1000) : 0;
+    drag = null;
+    const projected = y + (vel / 1000) * 0.998 / (1 - 0.998);
+    if (projected > h * 0.5) close(vel); else { anim = spring({ from: y, to: 0, velocity: vel, response: 0.3, damping: 0.85, onUpdate: set }); }
+  };
+  grab.addEventListener('pointerup', end); grab.addEventListener('pointercancel', end);
+  scrim.addEventListener('click', () => close());
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  return { open, close, el };
+}
+
+/* ---------------------------------------------------------------- scorri per eliminare + doppia conferma
+   1) si scorre la riga verso sinistra (o si preme il cestino su computer) e compare "Elimina";
+   2) premendo "Elimina" si apre la richiesta di conferma. Solo dopo il secondo sì si elimina. */
+const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
+function swipeWrap(id, inner, canDelete) {
+  if (!canDelete) return `<div class="sw-plain">${inner}</div>`;
+  return `<div class="sw" data-swid="${esc(id)}"><div class="sw-act"><button type="button" class="sw-del" aria-label="Elimina">${ICON_TRASH}Elimina</button></div>` +
+    `<div class="sw-item">${inner}</div><button type="button" class="sw-peek" aria-label="Elimina">${ICON_TRASH}</button></div>`;
+}
+function askConfirm({ title, text, ok = 'Elimina', no = 'Annulla' }) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'ask'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `<div class="ask-box"><h3></h3><p></p><div class="ask-btns"><button type="button" class="ask-no"></button><button type="button" class="ask-yes"></button></div></div>`;
+    el.querySelector('h3').textContent = title; el.querySelector('p').textContent = text;
+    el.querySelector('.ask-no').textContent = no; el.querySelector('.ask-yes').textContent = ok;
+    const done = v => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', key); res(v); };
+    const key = e => { if (e.key === 'Escape') done(false); };
+    el.onclick = e => { if (e.target === el) done(false); };
+    el.querySelector('.ask-no').onclick = () => done(false);
+    el.querySelector('.ask-yes').onclick = () => done(true);
+    document.addEventListener('keydown', key);
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => el.querySelector('.ask-no').focus(), 30);
+  });
+}
+function swipeDelete(container, { title, text, onDelete }) {
+  const W = 96;
+  const rubber = (o, d) => (o * d * 0.55) / (d + 0.55 * Math.abs(o));
+  container.querySelectorAll('.sw').forEach(row => {
+    if (row._sw) return; row._sw = true;
+    const item = row.querySelector('.sw-item');
+    let x = 0, sx = 0, sy = 0, base = 0, down = false, decided = false, horiz = false, moved = false, anim = null, hist = [];
+    const set = v => { x = v; item.style.transform = v ? `translate3d(${v}px,0,0)` : ''; row.classList.toggle('sw-open', v < -4); };
+    const to = (target, vel) => { if (anim) anim.stop(); anim = spring({ from: x, to: target, velocity: vel || 0, response: 0.32, damping: vel ? 0.86 : 1, onUpdate: set }); };
+    row._close = () => to(0);
+    const closeOthers = () => container.querySelectorAll('.sw.sw-open').forEach(o => { if (o !== row && o._close) o._close(); });
+    item.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      if (anim) anim.stop();
+      down = true; decided = false; horiz = false; moved = false; sx = e.clientX; sy = e.clientY; base = x; hist = [[e.clientX, e.timeStamp]];
+    });
+    item.addEventListener('pointermove', e => {
+      if (!down) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!decided) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        decided = true; horiz = Math.abs(dx) > Math.abs(dy);
+        if (horiz) { try { item.setPointerCapture(e.pointerId); } catch (er) { /* niente */ } closeOthers(); row.classList.add('sw-drag'); }
+      }
+      if (!horiz) return;
+      moved = true;
+      let v = base + dx;
+      if (v > 0) v = rubber(v, 120);
+      const max = row.clientWidth * 0.9;
+      if (v < -max) v = -max - rubber(-v - max, 120);
+      set(v);
+      hist.push([e.clientX, e.timeStamp]); if (hist.length > 6) hist.shift();
+    });
+    const end = () => {
+      if (!down) return; down = false; row.classList.remove('sw-drag');
+      if (!horiz) return;
+      const a = hist[0], b = hist[hist.length - 1], vel = b && a && b[1] > a[1] ? (b[0] - a[0]) / ((b[1] - a[1]) / 1000) : 0;
+      const projected = x + (vel / 1000) * 0.99 / (1 - 0.99);
+      if (x < -row.clientWidth * 0.55) { to(-W, vel); ask(); }          // scorsa fino in fondo: chiede subito conferma
+      else if (projected < -W / 2) to(-W, vel);
+      else to(0, vel);
+    };
+    item.addEventListener('pointerup', end); item.addEventListener('pointercancel', end);
+    // un tocco su una riga aperta la chiude, e non apre la segnalazione
+    row.addEventListener('click', e => {
+      if (e.target.closest('.sw-del') || e.target.closest('.sw-peek')) return;
+      if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; return; }   // fine di uno scorrimento: non è un tocco
+      if (x < -4) { e.stopPropagation(); e.preventDefault(); to(0); }
+    }, true);
+    const ask = async () => {
+      const yes = await askConfirm({ title, text });
+      if (!yes) return to(0);
+      row.style.pointerEvents = 'none';
+      try {
+        await onDelete(row.dataset.swid);
+        const h = row.offsetHeight;
+        row.style.overflow = 'hidden';
+        spring({ from: 1, to: 0, response: 0.3, onUpdate: p => { row.style.height = (h * p) + 'px'; row.style.opacity = p; row.style.marginTop = p < 0.05 ? '0' : ''; }, onDone: () => row.remove() });
+        toast('Segnalazione eliminata', 'ok');
+      } catch (er) { row.style.pointerEvents = ''; to(0); toast(er.message, 'err'); }
+    };
+    row.querySelector('.sw-del').onclick = e => { e.stopPropagation(); ask(); };
+    row.querySelector('.sw-peek').onclick = e => { e.stopPropagation(); closeOthers(); to(-W); };
+  });
+}

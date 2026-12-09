@@ -1,0 +1,494 @@
+
+/* Segnalazioni GAA — logica della dashboard */
+const D = { token: null, me: null, page: 0, thumbs: {}, plate: null, sel: 0, photoKind: 'ann', photoCache: {}, items: [] };
+const T = (fn, ...a) => run(fn, D.token, ...a);
+const FL = { strada: 'In strada', carica: 'Carica in strada/posteggio', uber: 'Uber', bolt: 'Bolt', fuoriComune: 'Fuori comune', fuoriProvincia: 'Fuori provincia', fuoriRegione: 'Fuori regione' };
+
+function deviceId() { let d = store('device'); if (!d) { d = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); store('device', d); } return d; }
+
+document.addEventListener('DOMContentLoaded', () => {
+  $('#lGo').onclick = doLogin;
+  $('#lPw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  $('#logout').onclick = () => { T('logout').catch(() => {}); D.token = null; showLogin(); };
+  (async () => {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return showLogin();
+    try {
+      if (!(await API.dispositivoValido(deviceId()))) { await sb.auth.signOut(); showLogin(); return toast('Sei entrato da un altro dispositivo: rientra', 'err'); }
+      D.token = 'supabase'; start(await T('me'));
+    } catch (e) { if (/SESSIONE/.test(e.message)) showLogin(); else toast(e.message, 'err'); }
+  })();
+});
+
+function showLogin() { $('#vLogin').hidden = false; $('#vDash').hidden = true; $('#lEmail').value = store('email') || ''; }
+async function doLogin() {
+  const b = $('#lGo'); b.disabled = true;
+  try {
+    const r = await run('login', $('#lEmail').value, $('#lPw').value, deviceId(), 'Dashboard ' + (navigator.platform || ''));
+    D.token = r.token; store('me', r.me); store('email', $('#lEmail').value.trim()); $('#lPw').value = ''; start(r.me);
+  } catch (e) { toast(e.message, 'err'); } finally { b.disabled = false; }
+}
+function sessErr(e) { if (/SESSIONE_SCADUTA/.test(e.message)) { D.token = null; sb.auth.signOut().catch(() => {}); showLogin(); toast('Accesso scaduto: rientra', 'err'); return true; } return false; }
+function fail(e) { if (!sessErr(e)) toast(e.message, 'err'); }
+
+let avviata = false;
+function start(me) {
+  D.me = me;
+  if (me.ruolo !== 'Admin' && me.ruolo !== 'Supervisor') { $('#vLogin').hidden = false; $('#vDash').hidden = true; toast('La dashboard è per Admin e Supervisor', 'err'); return; }
+  $('#vLogin').hidden = true; $('#vDash').hidden = false;
+  $('#who').textContent = `${me.nome} · ${me.ruolo}`;
+  $$('.admin-only').forEach(el => (el.hidden = me.ruolo !== 'Admin'));
+  $$('.nav').forEach(n => n.onclick = () => openView(n.dataset.view));
+  if (avviata) { loadKpis(); loadReports(false); loadBadges(); return; }
+  avviata = true;
+  bindFilters(); bindDrawer(); bindVerifica(); bindMulti(); bindNotif(); bindUsers(); bindArchive();
+  T('filterOptions').then(o => {
+    o.operatori.forEach(x => $('#fOp').insertAdjacentHTML('beforeend', `<option value="${esc(x.email)}">${esc(x.nome)}</option>`));
+    o.modalita.forEach(x => $('#fMod').insertAdjacentHTML('beforeend', `<option>${esc(x)}</option>`));
+  }).catch(() => {});
+  loadKpis(); loadReports(false); loadBadges();
+  setInterval(loadBadges, 120000);
+}
+
+function openView(v) {
+  $$('.nav').forEach(n => n.dataset.view === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
+  ['Segnalazioni', 'Verifica', 'Multiplo', 'Analisi', 'Mappa', 'Notifiche', 'Utenti', 'Archivio'].forEach(x => ($('#v' + x).hidden = x !== v));
+  window.scrollTo(0, 0);
+  ({ Mappa: loadMap, Analisi: loadAnalisi, Notifiche: loadNotif, Utenti: loadUsers, Archivio: loadArchive, Verifica: loadStale })[v]?.();
+}
+
+async function loadBadges() {
+  if (D.me.ruolo !== 'Admin') return;
+  try {
+    const n = await T('alertCount'); $('#nNotif').textContent = n || ''; $('#nNotif').classList.toggle('hot', !!n);
+    const u = await T('listUsers'); const p = u.users.filter(x => x.stato === 'In attesa').length;
+    $('#nUsers').textContent = p || ''; $('#nUsers').classList.toggle('hot', !!p);
+  } catch (e) { sessErr(e); }
+}
+
+/* ---------------------------------------------------------------- segnalazioni */
+function bindFilters() {
+  let t; const go = () => { clearTimeout(t); t = setTimeout(() => { D.page = 0; loadReports(false); }, 250); };
+  ['fQ', 'fOp', 'fMod', 'fDa', 'fA', 'fNoT'].forEach(id => $('#' + id).addEventListener('input', go));
+  $('#more').onclick = () => { D.page++; loadReports(true); };
+}
+async function loadKpis() {
+  try {
+    const s = await T('getStats', 30);
+    $('#kpis').innerHTML = [['Segnalazioni', s.totale, 'ultimi 30 giorni'], ['Targhe segnalate', s.targhe, `${s.ricorrenti} più di 3 volte`],
+      ['Targhe nell\'Indice', s.indice, `${s.incomplete} con dati incompleti`], ['Senza targa', s.senzaTarga, 'da completare']]
+      .map(k => `<div class="kpi glass"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+  } catch (e) { fail(e); }
+}
+async function loadReports(append) {
+  const box = $('#rows');
+  if (!append) box.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton" style="height:60px;margin:4px 0"></div>').join('');
+  try {
+    const r = await T('listReports', { q: $('#fQ').value, operatore: $('#fOp').value, modalita: $('#fMod').value, da: $('#fDa').value, a: $('#fA').value, senzaTarga: $('#fNoT').checked, page: D.page });
+    $('#subRep').textContent = r.totale + (r.totale === 1 ? ' segnalazione' : ' segnalazioni') + ' con questi filtri';
+    const canDel = it => D.me && (D.me.ruolo === 'Admin' || it.operatore === D.me.email);
+    const html = r.items.map(it => swipeWrap(it.id, `<button class="row" data-plate="${esc(it.targa)}" data-id="${esc(it.id)}">
+      <div class="thumb" data-thumb="${esc(thumbKey(it))}"></div>
+      <div style="min-width:0"><div style="display:flex;gap:8px;align-items:center">${plateHtml(it.targa, 26)}
+        ${it.volte > 3 ? `<span class="tag rep">${it.volte} volte</span>` : ''}${it.tipoFoto && it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
+        <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
+      <div style="min-width:0"><div class="c" style="color:var(--ink)">${esc(it.nome)}</div><div class="s">${esc(it.modalita || '—')}</div></div>
+      <div class="c">${esc(it.dataFoto ? fmtDate(it.dataFoto) : '—')}</div>
+      <div class="t">${esc(fmtDate(it.ricevuta))}<div class="faint">${esc(ago(it.ricevuta))}</div></div></button>`, canDel(it))).join('');
+    if (append) box.insertAdjacentHTML('beforeend', html); else box.innerHTML = html || '<div class="faint" style="padding:30px;text-align:center">Nessuna segnalazione con questi filtri</div>';
+    $('#more').hidden = !r.altre;
+    $$('.row', box).forEach(b => b.onclick = () => b.dataset.plate ? openPlate(b.dataset.plate, b.dataset.id) : toast('Segnalazione senza targa: si completa da "I miei invii" di chi l\'ha inviata'));
+    fillThumbs(box);
+    swipeDelete(box, { title: 'Eliminare la segnalazione?', text: 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive dell\'account GAA (recuperabile per 30 giorni). L\'operazione resta registrata nelle Notifiche.',
+      onDelete: id => T('deleteReport', id) });
+  } catch (e) { box.innerHTML = ''; fail(e); }
+}
+/** Anteprima: quella piccola salvata in Supabase, altrimenti (foto storiche) quella di Drive */
+function thumbKey(it) { return it.miniatura ? 'm:' + it.miniatura : (it.idCopia || it.idFoto) ? 'd:' + (it.idCopia || it.idFoto) : ''; }
+async function fillThumbs(root) {
+  const els = $$('[data-thumb]', root).filter(el => el.dataset.thumb && !el.style.backgroundImage);
+  for (let i = 0; i < els.length; i += 10) {
+    const chunk = els.slice(i, i + 10), ids = chunk.map(e => e.dataset.thumb).filter(id => !D.thumbs[id]);
+    if (ids.length) Object.assign(D.thumbs, await T('thumbs', ids).catch(() => ({})));
+    chunk.forEach(e => { const u = D.thumbs[e.dataset.thumb]; if (u) e.style.backgroundImage = `url('${u}')`; });
+  }
+}
+
+/* ---------------------------------------------------------------- scheda targa */
+function bindDrawer() {
+  const host = $('#plateHost'), close = () => { host.hidden = true; D.plate = null; };
+  $('#pClose').onclick = close; host.querySelector('.scrim').onclick = close;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !host.hidden) close(); });
+  $$('#photoSeg button').forEach(b => b.onclick = () => { D.photoKind = b.dataset.k; $$('#photoSeg button').forEach(x => x.setAttribute('aria-pressed', x === b)); showPhoto(); });
+  $('#eSave').onclick = saveEdit;
+  $('#dosDown').onclick = () => dossier('down'); $('#dosSave').onclick = () => dossier('save');
+  $('#dosMerge').onclick = () => $('#dosFile').click();
+  $('#dosFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) dossier('merge', f); };
+  $('#aFileBtn').onclick = () => $('#aFile').click();
+  $('#aFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) attach(f); };
+  $('#aNoteBtn').onclick = () => attach(null);
+}
+async function openPlate(targa, selId) {
+  $('#plateHost').hidden = false;
+  $('#pPlate').innerHTML = plateHtml(targa, 44); $('#pSummary').textContent = 'Carico…';
+  $('#bigPhoto').innerHTML = '<span class="spinner"></span>'; $('#strip').innerHTML = ''; $('#pAtt').innerHTML = ''; $('#pFiles').innerHTML = '';
+  try {
+    D.plate = await T('getPlate', targa);
+    const p = D.plate, n = p.segnalazioni.length;
+    D.sel = Math.max(0, p.segnalazioni.findIndex(s => s.id === selId));
+    $('#openDrive').href = p.cartellaLink || '#';
+    $('#pSummary').innerHTML = n ? `Segnalata <b style="color:var(--ink)">${n} ${n === 1 ? 'volta' : 'volte'}</b> in ${p.giorni} ${p.giorni === 1 ? 'giorno' : 'giorni'} · prima ${esc(fmtDate(p.prima))} · ultima ${esc(fmtDate(p.ultima))}
+      <div style="margin-top:6px">${p.mesi.map(m => `<span class="tag imp" style="margin:2px">${esc(m.mese.slice(5))}/${esc(m.mese.slice(2, 4))} · ${m.n}</span>`).join('')}</div>` : 'Nessuna segnalazione registrata nell\'app per questa targa: guarda i file nella cartella.';
+    renderVehBox();
+    $('#strip').innerHTML = p.segnalazioni.map((s, i) => `<button aria-pressed="${i === D.sel}" data-i="${i}"><div class="thumb" data-thumb="${esc(thumbKey(s))}"></div><small>${esc(fmtDate(s.dataFoto || s.ricevuta))}</small></button>`).join('');
+    $$('#strip button').forEach(b => b.onclick = () => { D.sel = +b.dataset.i; $$('#strip button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderSel(); });
+    fillThumbs($('#strip')); renderAtt(); renderSel();
+    T('plateFiles', targa).then(fs => {
+      $('#pFiles').innerHTML = fs.length ? fs.map(f => `<div><button class="linkbtn" style="padding:2px 0" data-f="${esc(f.id)}">${esc(f.nome)}</button> <span class="faint">${esc(f.data)}</span></div>`).join('') : 'Nessun file';
+      $$('[data-f]', $('#pFiles')).forEach(b => b.onclick = () => showFile(b.dataset.f));
+    }).catch(() => {});
+  } catch (e) { $('#pSummary').textContent = e.message; sessErr(e); }
+}
+function renderVehBox() {
+  const v = D.plate.veicolo || {};
+  $('#pVeh').innerHTML = `<div class="vform">
+      <label class="field"><small>N. autorizzazione</small><input id="wAut" value="${esc(v.autorizzazione || '')}"></label>
+      <label class="field"><small>Comune</small><input id="wCom" value="${esc(v.comune || '')}"></label>
+      <label class="field"><small>Provincia</small><input id="wProv" value="${esc(v.provincia || '')}" maxlength="2"></label>
+      <label class="field"><small>Modello</small><input id="wMod" value="${esc(v.modello || '')}"></label>
+      <label class="field"><small>Colore</small><input id="wCol" value="${esc(v.colore || '')}"></label>
+      <label class="field"><small>Titolare</small><input id="wTit" value="${esc(v.titolare || '')}"></label></div>
+    <label class="field" style="margin-top:8px"><small>Note</small><input id="wNote" value="${esc(v.note || '')}"></label>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:10px"><button class="btn btn-ghost btn-sm" id="wSave">Salva dati veicolo</button>
+      <span class="faint" style="font-size:12px">Cartella: ${esc(v.nomeCartella || '—')}</span></div>`;
+  $$('[data-vf]', $('#pVeh')).forEach(c => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
+  $('#wSave').onclick = async () => {
+    const flags = {}; $$('[data-vf]', $('#pVeh')).forEach(c => (flags[c.dataset.vf] = c.getAttribute('aria-pressed') === 'true'));
+    try {
+      await T('saveVehicle', D.plate.targa, { autorizzazione: $('#wAut').value, comune: $('#wCom').value, provincia: $('#wProv').value, modello: $('#wMod').value, colore: $('#wCol').value, titolare: $('#wTit').value, note: $('#wNote').value }, flags);
+      toast('Dati del veicolo salvati, cartella aggiornata', 'ok'); openPlate(D.plate.targa, (D.plate.segnalazioni[D.sel] || {}).id);
+    } catch (e) { fail(e); }
+  };
+}
+const fullDate = v => { const d = new Date(v); return isNaN(d) ? String(v || '') : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+function renderSel() {
+  const s = D.plate.segnalazioni[D.sel];
+  $('#pRepBox').hidden = !s;
+  if (!s) { $('#bigPhoto').innerHTML = '<span class="faint">Nessuna foto registrata nell\'app</span>'; return; }
+  const fl = Object.keys(FL).filter(k => s[k]).map(k => FL[k]).concat(s.segnalaOggi ? ['Segnala oggi'] : []).join(', ');
+  $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
+    ['Osservato', fl || '—'], ['Tipo foto', s.tipoFoto], ['Inviata da', s.nome], ['Modo', s.modalita || '—'], ['File', s.nomeFoto || '—']]
+    .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+  $('#eTarga').value = s.targa; $('#eLuogo').value = s.luogo; $('#eNota').value = s.nota;
+  $('#pHash').textContent = s.hash ? 'SHA-256 dell\'originale: ' + s.hash : '';
+  $('#photoSeg').hidden = !s.idCopia;
+  showPhoto();
+  T('reportHistory', s.id).then(h => { $('#pHist').innerHTML = h.length ? '<div class="lbl" style="margin:6px 0 2px">Modifiche</div>' + h.map(x => `<div>${esc(fmtDate(x.data))} · ${esc(x.chi)} · ${esc(x.dettaglio)}</div>`).join('') : ''; }).catch(() => {});
+}
+async function showFile(id) {
+  const box = $('#bigPhoto'); box.innerHTML = '<span class="spinner"></span>';
+  if (!D.photoCache[id]) D.photoCache[id] = await T('photo', id).catch(() => '');
+  box.innerHTML = D.photoCache[id] ? `<img alt="Foto" src="${D.photoCache[id]}">` : '<span class="faint">Anteprima non disponibile</span>';
+}
+async function showPhoto() {
+  const s = D.plate && D.plate.segnalazioni[D.sel]; if (!s) return;
+  if (!s.idFoto) {                       // appena arrivata: il ponte non l'ha ancora archiviata su Drive
+    const box = $('#bigPhoto'); box.innerHTML = '<span class="spinner"></span>';
+    const r = s.miniatura ? await sb.storage.from('miniature').createSignedUrl(s.miniatura, 600) : { data: null };
+    box.innerHTML = (r.data && r.data.signedUrl ? `<img alt="Foto" src="${esc(r.data.signedUrl)}">` : '') + '<div class="faint" style="font-size:12.5px;margin-top:6px">Foto in archiviazione su Drive: tra poco qui c\'è l\'originale.</div>';
+    return;
+  }
+  showFile(D.photoKind === 'orig' || !s.idCopia ? s.idFoto : s.idCopia);
+}
+async function saveEdit() {
+  const s = D.plate.segnalazioni[D.sel];
+  try {
+    const r = await T('staffUpdateReport', s.id, { targa: normPlate($('#eTarga').value), luogo: $('#eLuogo').value, nota: $('#eNota').value });
+    toast(r.modifiche ? 'Modifica salvata' : 'Nessuna modifica', 'ok');
+    if (r.modifiche) { const nt = normPlate($('#eTarga').value) || D.plate.targa; openPlate(nt, s.id); loadReports(false); }
+  } catch (e) { fail(e); }
+}
+function renderAtt() {
+  const a = D.plate.allegati;
+  $('#pAtt').innerHTML = a.length ? a.map(x => `<div class="att"><span class="tag ${x.tipo === 'Fascicolo' ? 'ok' : 'imp'}">${esc(x.tipo)}</span>
+    <div style="flex:1;min-width:0">${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titolo || x.nome)}</a>` : `<b>${esc(x.titolo || 'Nota')}</b>`}${x.nota ? `<div class="muted" style="font-size:12.5px">${esc(x.nota)}</div>` : ''}</div>
+    <span class="faint" style="font-size:12px">${esc(fmtDate(x.data))}</span></div>`).join('') : '<div class="faint" style="font-size:13px">Nessun allegato</div>';
+}
+function fileToB64(f) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); }); }
+async function attach(file) {
+  const note = $('#aNote').value.trim();
+  if (!file && !note) return toast('Scrivi una nota o scegli un file', 'err');
+  const p = { targa: D.plate.targa, titolo: file ? (note || file.name) : '', nota: file ? '' : note };
+  if (file) { if (file.size > 20 * 1048576) return toast('File troppo grande (max 20 MB)', 'err'); p.fileName = file.name; p.mimeType = file.type; p.data = await fileToB64(file); }
+  try { await T('addAttachment', p); toast('Salvato nella cartella della targa', 'ok'); $('#aNote').value = ''; D.plate = await T('getPlate', D.plate.targa); renderAtt(); } catch (e) { fail(e); }
+}
+function downloadB64(b64, name) {
+  const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' }));
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+async function dossier(mode, esposto) {
+  const b = $({ down: '#dosDown', save: '#dosSave', merge: '#dosMerge' }[mode]), label = b.textContent; b.disabled = true; b.innerHTML = '<span class="spinner"></span> Preparo…';
+  try {
+    const r = await T('buildDossier', D.plate.targa, { salva: mode === 'save' });
+    if (mode === 'down') downloadB64(r.data, r.name);
+    if (mode === 'save') { toast('Fascicolo salvato nella cartella della targa', 'ok'); D.plate = await T('getPlate', D.plate.targa); renderAtt(); }
+    if (mode === 'merge') {
+      if (!window.PDFLib) throw new Error('Libreria PDF non caricata, riprova');
+      const out = await PDFLib.PDFDocument.create();
+      for (const src of [new Uint8Array(await esposto.arrayBuffer()), Uint8Array.from(atob(r.data), c => c.charCodeAt(0))]) {
+        const doc = await PDFLib.PDFDocument.load(src, { ignoreEncryption: true });
+        (await out.copyPages(doc, doc.getPageIndices())).forEach(pg => out.addPage(pg));
+      }
+      const b64 = await out.saveAsBase64(), name = D.plate.targa + ' - ESPOSTO CON FASCICOLO.pdf';
+      await T('addAttachment', { targa: D.plate.targa, titolo: 'Esposto con fascicolo', fileName: name, mimeType: 'application/pdf', data: b64, tipo: 'fascicolo' });
+      downloadB64(b64, name); toast('Esposto e fascicolo uniti: salvati nella cartella e scaricati', 'ok');
+      D.plate = await T('getPlate', D.plate.targa); renderAtt();
+    }
+  } catch (e) { fail(e); } finally { b.disabled = false; b.textContent = label; }
+}
+
+/* ---------------------------------------------------------------- verifica targa */
+function bindVerifica() {
+  $('#vqGo').onclick = verify;
+  $('#vqT').addEventListener('keydown', e => { if (e.key === 'Enter') verify(); });
+  $('#vqT').addEventListener('input', e => { e.target.value = normPlate(e.target.value); });
+  $('#staleM').onchange = loadStale;
+}
+async function verify() {
+  const t = normPlate($('#vqT').value); if (!t) return;
+  const out = $('#vqOut'); out.innerHTML = '<span class="spinner"></span>';
+  try {
+    const r = await T('verifyPlate', t), v = r.veicolo || {};
+    const cls = { completa: 'ok', incompleta: 'half', 'non trovata': 'no' }[r.esito];
+    const txt = { completa: 'Targa completa', incompleta: 'Targa nell\'Indice, dati incompleti: mancano ' + (v.mancanti || []).join(', '), 'non trovata': 'Targa non presente: compila i dati per crearla' }[r.esito];
+    out.innerHTML = `<div class="esito ${cls}">${plateHtml(t, 30)} ${esc(txt)} · ${r.segnalazioni} segnalazioni</div>
+      <div class="vform" style="margin-top:12px">
+        <label class="field"><small>N. autorizzazione</small><input id="qAut" value="${esc(v.autorizzazione || '')}"></label>
+        <label class="field"><small>Comune</small><input id="qCom" value="${esc(v.comune || '')}"></label>
+        <label class="field"><small>Provincia</small><input id="qProv" value="${esc(v.provincia || '')}" maxlength="2" placeholder="automatica"></label>
+        <label class="field"><small>Modello</small><input id="qMod" value="${esc(v.modello || '')}"></label>
+        <label class="field"><small>Colore</small><input id="qCol" value="${esc(v.colore || '')}"></label>
+        <label class="field"><small>Titolare</small><input id="qTit" value="${esc(v.titolare || '')}"></label></div>
+      <div style="display:flex;gap:10px;margin-top:12px"><button class="btn btn-primary btn-sm" id="qSave">${r.esito === 'non trovata' ? 'Crea targa e cartella' : 'Salva'}</button>
+        ${r.esito !== 'non trovata' ? '<button class="btn btn-ghost btn-sm" id="qOpen">Apri la scheda</button>' : ''}</div>`;
+    $$('[data-qf]').forEach(c => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
+    $('#qSave').onclick = async () => {
+      const flags = {}; $$('[data-qf]').forEach(c => (flags[c.dataset.qf] = c.getAttribute('aria-pressed') === 'true'));
+      try { await T('saveVehicle', t, { autorizzazione: $('#qAut').value, comune: $('#qCom').value, provincia: $('#qProv').value, modello: $('#qMod').value, colore: $('#qCol').value, titolare: $('#qTit').value }, flags); toast('Salvato', 'ok'); verify(); }
+      catch (e) { fail(e); }
+    };
+    if ($('#qOpen')) $('#qOpen').onclick = () => openPlate(t);
+  } catch (e) { out.innerHTML = ''; fail(e); }
+}
+async function loadStale() {
+  try {
+    const l = await T('stalePlates', $('#staleM').value);
+    $('#staleList').innerHTML = l.length ? `<div class="faint" style="margin-bottom:8px">${l.length}${l.length === 300 ? '+' : ''} targhe</div><div class="flags">` +
+      l.slice(0, 120).map(x => `<button class="chip" data-st="${esc(x.targa)}" title="${esc(x.nomeCartella)}">${esc(prettyPlate(x.targa))} · ${esc(x.ultima ? fmtDate(x.ultima).split(',')[0] : 'mai')}</button>`).join('') + '</div>' : 'Nessuna';
+    $$('[data-st]').forEach(b => b.onclick = () => openPlate(b.dataset.st));
+  } catch (e) { fail(e); }
+}
+
+/* ---------------------------------------------------------------- caricamento multiplo */
+const M = { list: [], busy: false };
+function bindMulti() {
+  const drop = $('#drop');
+  drop.onclick = () => $('#mFiles').click();
+  $('#mFiles').onchange = e => { addMulti(e.target.files); e.target.value = ''; };
+  ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', e => addMulti(e.dataTransfer.files));
+  $('#mUpload').onclick = uploadMulti;
+  $('#mAiAll').onclick = async () => { for (const it of M.list.filter(x => !x.targa && x.stato === 'pronta')) await aiOne(it); };
+}
+async function addMulti(files) {
+  const add = [...files].filter(f => f.type.indexOf('image/') === 0).map(f => ({ f, id: Math.random().toString(36).slice(2), targa: '', data: '', luogo: '', tipo: 'VETTURA', stato: 'lettura', msg: '', lat: '', lng: '' }));
+  M.list = M.list.concat(add); renderMulti();
+  for (const it of add) {
+    const m = it.f.name.toUpperCase().match(/([A-Z]{2})\s?(\d{3})\s?([A-Z]{2})/);
+    if (m) it.targa = m[1] + m[2] + m[3];
+    if (/SCUDETTO/i.test(it.f.name)) it.tipo = 'SCUDETTO'; else if (/[-_ ]TARGA/i.test(it.f.name)) it.tipo = 'TARGA';
+    try { const ex = window.exifr ? await exifr.parse(it.f, { gps: true, pick: ['DateTimeOriginal', 'latitude', 'longitude'] }) : null;
+      if (ex && ex.DateTimeOriginal instanceof Date) it.data = toLocalInput(ex.DateTimeOriginal);
+      if (ex && typeof ex.latitude === 'number') { it.lat = ex.latitude; it.lng = ex.longitude; } } catch (e) { /* niente dati interni */ }
+    const r = await readPhoto(it.f);
+    if (!it.targa && r.targa) it.targa = r.targa;
+    if (r.date) it.data = toLocalInput(r.date);
+    if (r.addr) it.luogo = r.addr;
+    it.stato = 'pronta'; renderMulti();
+  }
+}
+function renderMulti() {
+  const admin = D.me.ruolo === 'Admin';
+  $('#mTable').innerHTML = M.list.length ? `<tr><th></th><th>Targa</th><th>Data e ora</th><th>Luogo</th><th>Tipo</th><th>Stato</th><th></th></tr>` + M.list.map(it => `<tr data-id="${it.id}">
+    <td><div class="th" style="background-image:url('${it.url || (it.url = URL.createObjectURL(it.f))}')"></div></td>
+    <td><input data-k="targa" value="${esc(it.targa)}" maxlength="10" style="width:110px;font-weight:700;text-transform:uppercase"></td>
+    <td><input data-k="data" type="datetime-local" step="1" value="${esc(it.data)}"></td>
+    <td><input data-k="luogo" value="${esc(it.luogo)}"></td>
+    <td><select data-k="tipo">${['VETTURA', 'TARGA', 'SCUDETTO'].map(t => `<option ${t === it.tipo ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+    <td><span class="st ${{ ok: 'ok', errore: 'err', doppia: 'dup', invio: 'run', lettura: 'run', ai: 'run' }[it.stato] || ''}">${esc({ lettura: 'Lettura…', pronta: it.targa ? 'Pronta' : 'Manca la targa', invio: 'Invio…', ok: 'Caricata', doppia: 'Già presente', errore: 'Errore', ai: 'Analisi AI…' }[it.stato])}</span>${it.msg ? `<div class="faint" style="font-size:11.5px">${esc(it.msg)}</div>` : ''}</td>
+    <td style="white-space:nowrap">${admin && it.stato === 'pronta' ? `<button class="btn btn-ghost btn-sm" data-ai="${it.id}">AI</button>` : ''}${['pronta', 'errore'].includes(it.stato) ? `<button class="btn btn-sm" style="color:var(--crit)" data-rm="${it.id}">Togli</button>` : ''}</td></tr>`).join('') : '';
+  $$('#mTable [data-k]').forEach(inp => inp.onchange = () => { const it = M.list.find(x => x.id === inp.closest('tr').dataset.id); it[inp.dataset.k] = inp.dataset.k === 'targa' ? normPlate(inp.value) : inp.value; if (inp.dataset.k === 'targa') renderMulti(); });
+  $$('#mTable [data-ai]').forEach(b => b.onclick = () => aiOne(M.list.find(x => x.id === b.dataset.ai)));
+  $$('#mTable [data-rm]').forEach(b => b.onclick = () => { M.list = M.list.filter(x => x.id !== b.dataset.rm); renderMulti(); });
+  const ready = M.list.filter(x => x.stato === 'pronta' && x.targa).length, noT = M.list.filter(x => x.stato === 'pronta' && !x.targa).length;
+  $('#mUpload').disabled = !ready || M.busy; $('#mAiAll').disabled = !noT || M.busy;
+  $('#mInfo').textContent = M.list.length ? `${ready} pronte · ${noT} senza targa · ${M.list.filter(x => x.stato === 'ok').length} caricate` : '';
+}
+async function aiOne(it) {
+  if (!it) return;
+  it.stato = 'ai'; renderMulti();
+  try {
+    const data = await fileToB64(it.f);
+    const r = await T('analyzeWithAI', { data, mime: it.f.type || 'image/jpeg' });
+    if (r.targa) it.targa = r.targa;
+    if (r.dataOra && !it.data) it.data = r.dataOra.replace(' ', 'T');
+    if (r.indirizzo && !it.luogo) it.luogo = r.indirizzo;
+    if (r.tipoFoto) it.tipo = r.tipoFoto;
+    it.msg = r.targa ? `AI: certezza ${Math.round((r.certezza || 0) * 100)}%` : 'AI: targa non leggibile';
+  } catch (e) { it.msg = e.message; }
+  it.stato = 'pronta'; renderMulti();
+}
+async function uploadMulti() {
+  M.busy = true; renderMulti();
+  const todo = M.list.filter(x => x.stato === 'pronta' && x.targa);
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const it = todo[i++]; it.stato = 'invio'; renderMulti();
+      try {
+        const r = await T('multiUpload', { targa: it.targa, tipoFoto: it.tipo, dataFoto: it.data ? new Date(it.data).toISOString() : '', luogo: it.luogo,
+          lat: it.lat, lng: it.lng, flags: {}, veicolo: {}, originale: { data: await fileToB64(it.f), mime: it.f.type || 'image/jpeg' } });
+        it.stato = r.status === 'duplicato' ? 'doppia' : 'ok'; it.msg = r.status === 'duplicato' ? 'Era già caricata' : (r.nomeFoto || '');
+      } catch (e) { it.stato = 'errore'; it.msg = e.message; if (sessErr(e)) return; }
+      renderMulti();
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  M.busy = false; renderMulti(); toast('Caricamento finito', 'ok');
+}
+
+/* ---------------------------------------------------------------- analisi e mappa */
+async function loadAnalisi() {
+  try {
+    const [al, s] = await Promise.all([T('getAlerts'), T('getStats', $('#aDays').value)]);
+    const icon = { critico: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/>', attenzione: '<circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>' };
+    const col = { critico: 'var(--crit)', attenzione: 'var(--warn)', info: 'var(--info)' }, lv = { critico: 'Critico', attenzione: 'Attenzione', info: 'Informazione' };
+    $('#alerts').innerHTML = al.length ? al.map(a => `<button class="al glass ${a.livello}" ${a.targa ? `data-plate="${esc(a.targa)}"` : ''}>
+      <span class="ic"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" style="stroke:${col[a.livello]}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icon[a.livello]}</svg></span>
+      <span class="lv">${lv[a.livello]} · ${esc(a.tipo)}</span><span class="tt">${esc(a.titolo)}</span><span class="dd">${esc(a.dettaglio)}</span></button>`).join('') : '<div class="card glass faint">Nessun avviso in questo momento</div>';
+    $$('#alerts [data-plate]').forEach(b => b.onclick = () => openPlate(b.dataset.plate));
+    $('#perDaySub').textContent = `${s.totale} in ${s.giorni} giorni · media ${(s.totale / s.giorni).toFixed(1)} al giorno`;
+    chartDays($('#chDays'), s.perGiorno); chartHeat($('#chHeat'), s.orari);
+    chartHBars($('#chPlates'), s.topTarghe, { plate: true, onClick: t => openPlate(t) });
+    chartDonut($('#chDonut'), s.comuni); chartHBars($('#chMembers'), s.membri);
+    chartHBars($('#chFlags'), s.spunte.filter(x => x.n));
+  } catch (e) { fail(e); }
+}
+$('#aDays') && $('#aDays').addEventListener('change', loadAnalisi);
+async function loadMap() { try { drawMap($('#map'), await T('mapPoints', $('#mDays').value)); } catch (e) { fail(e); } }
+$('#mDays') && $('#mDays').addEventListener('change', loadMap);
+
+/* ---------------------------------------------------------------- notifiche (Admin) */
+function bindNotif() {
+  ['nUnread', 'nImp', 'nTipo'].forEach(id => $('#' + id).addEventListener('change', loadNotif));
+  $('#nAllRead').onclick = async () => { const rows = (D.alerts || []).filter(a => !a.letto).map(a => a.row); if (!rows.length) return; try { await T('markAlerts', rows, { letto: true }); loadNotif(); loadBadges(); } catch (e) { fail(e); } };
+}
+async function loadNotif() {
+  try {
+    const r = await T('listAlerts', { soloNonLetti: $('#nUnread').checked, soloImportanti: $('#nImp').checked, tipo: $('#nTipo').value });
+    D.alerts = r.items;
+    const sel = $('#nTipo').value; $('#nTipo').innerHTML = '<option value="">Tutti</option>' + r.tipi.map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
+    $('#notSub').textContent = `${r.nonLetti} non lette`;
+    $('#nList').innerHTML = r.items.length ? r.items.map(a => `<div class="arow${a.letto ? '' : ' unread'}" data-row="${a.row}">
+      <button class="star${a.importante ? ' on' : ''}" data-act="imp" aria-label="Importante">${a.importante ? '★' : '☆'}</button>
+      <div class="faint">${esc(fmtDate(a.data))}<div>${esc(a.operatore)}</div></div>
+      <div><div class="t">${esc(a.tipo)}${a.targa ? ' · ' + esc(prettyPlate(a.targa)) : ''}</div>
+        ${a.vecchio || a.nuovo ? `<div class="d">${a.vecchio ? esc(a.vecchio) + ' → ' : ''}${esc(a.nuovo)}</div>` : ''}${a.dettaglio ? `<div class="d">${esc(a.dettaglio)}</div>` : ''}</div>
+      <div class="acts">${a.targa ? `<button data-act="open">Apri</button>` : ''}<button data-act="read">${a.letto ? 'Da leggere' : 'Letta'}</button><button data-act="del">Elimina</button></div></div>`).join('')
+      : '<div class="faint" style="padding:20px">Nessuna notifica</div>';
+    $$('#nList [data-act]').forEach(b => b.onclick = async () => {
+      const row = +b.closest('.arow').dataset.row, a = D.alerts.find(x => x.row === row), act = b.dataset.act;
+      if (act === 'open') return openPlate(a.targa);
+      const what = act === 'imp' ? { importante: !a.importante } : act === 'read' ? { letto: !a.letto } : { eliminato: true };
+      try { await T('markAlerts', [row], what); loadNotif(); loadBadges(); } catch (e) { fail(e); }
+    });
+  } catch (e) { fail(e); }
+}
+
+/* ---------------------------------------------------------------- utenti (Admin) */
+function bindUsers() {
+  $('#bSend').onclick = async () => { try { await T('broadcast', $('#bTitle').value, $('#bText').value); toast('Messaggio inviato a tutti', 'ok'); $('#bTitle').value = $('#bText').value = ''; loadBroadcasts(); } catch (e) { fail(e); } };
+}
+async function loadUsers() {
+  try {
+    const r = await T('listUsers');
+    const pend = r.users.filter(u => u.stato === 'In attesa');
+    $('#pendCard').hidden = !pend.length;
+    $('#pendList').innerHTML = `<table class="mtable"><tr><th>Nome</th><th>Email</th><th>Registrato</th><th>Ruolo</th><th></th></tr>${pend.map(u => `<tr data-e="${esc(u.email)}">
+      <td><b>${esc(u.nome)}</b></td><td>${esc(u.email)}</td><td>${esc(fmtDate(u.registrato))}</td>
+      <td><select class="ctl" data-role-new style="height:34px">${['Operator', 'Supervisor', 'Admin'].map(x => `<option>${x}</option>`).join('')}</select></td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn btn-primary btn-sm" data-approve>Approva</button><button class="btn btn-danger btn-sm" data-block>Rifiuta</button></td></tr>`).join('')}</table>`;
+    const rest = r.users.filter(u => u.stato !== 'In attesa');
+    $('#uTable').innerHTML = `<tr><th>Nome</th><th>Email</th><th>Ruolo</th><th>Stato</th><th>Invii</th><th>Dispositivi</th><th>Ultimo accesso</th><th></th></tr>` + rest.map(u => `<tr data-e="${esc(u.email)}">
+      <td><b>${esc(u.nome)}</b></td><td>${esc(u.email)}</td>
+      <td><select class="ctl" data-role style="height:34px">${['Operator', 'Supervisor', 'Admin'].map(x => `<option ${x === u.ruolo ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+      <td><span class="tag ${u.stato === 'Autorizzato' ? 'ok' : 'rep'}">${esc(u.stato)}</span></td><td>${u.invii}</td>
+      <td>${u.dispositivi.map(d => `<div style="font-size:12.5px">${esc(d.desc || d.id.slice(0, 14))} <button class="linkbtn" style="padding:0 4px;font-size:12px" data-rmdev="${esc(d.id)}">togli</button></div>`).join('') || '—'}</td>
+      <td>${esc(u.ultimoAccesso ? fmtDate(u.ultimoAccesso) : '—')}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" data-pw>Password provvisoria</button>${u.stato === 'Autorizzato' ? '<button class="btn btn-danger btn-sm" data-block>Blocca</button>' : '<button class="btn btn-ghost btn-sm" data-approve>Riattiva</button>'}</td></tr>`).join('');
+    const em = el => el.closest('tr').dataset.e;
+    $$('[data-approve]').forEach(b => b.onclick = () => upd(em(b), Object.assign({ stato: 'Autorizzato' }, b.closest('tr').querySelector('[data-role-new]') ? { ruolo: b.closest('tr').querySelector('[data-role-new]').value } : {})));
+    $$('[data-block]').forEach(b => b.onclick = () => confirm('Bloccare questo utente? Non potrà più entrare.') && upd(em(b), { stato: 'Bloccato' }));
+    $$('[data-role]').forEach(s => s.onchange = () => upd(em(s), { ruolo: s.value }));
+    $$('[data-pw]').forEach(b => b.onclick = async () => {
+      if (!confirm('Dare a ' + em(b) + ' una password provvisoria? Quella attuale smetterà di funzionare.')) return;
+      try { const r2 = await T('adminResetPassword', em(b)); await askConfirm({ title: 'Password provvisoria', text: r2.password + ' — comunicala a ' + em(b) + ': al primo accesso ne sceglierà una sua.', ok: 'Fatto', no: 'Chiudi' }); }
+      catch (e) { fail(e); } });
+    $$('[data-rmdev]').forEach(b => b.onclick = async () => { if (!confirm('Togliere questo dispositivo? Su quel dispositivo l\'utente dovrà rientrare con email e password.')) return; try { await T('removeDevice', em(b), b.dataset.rmdev); loadUsers(); } catch (e) { fail(e); } });
+    loadBroadcasts(); loadBadges();
+  } catch (e) { fail(e); }
+}
+async function upd(email, ch) { try { await T('updateUser', email, ch); toast('Utente aggiornato', 'ok'); loadUsers(); } catch (e) { fail(e); } }
+async function loadBroadcasts() { const l = await T('listBroadcasts').catch(() => []); $('#bList').innerHTML = l.map(b => `<div>${esc(fmtDate(b.data))} · <b>${esc(b.titolo)}</b> — ${esc(b.testo)}</div>`).join(''); }
+
+/* ---------------------------------------------------------------- archivio e indice (Admin) */
+function bindArchive() {
+  $('#revGo').onclick = review;
+  const lav = (tipo, msg) => async () => {
+    if (!confirm(msg)) return;
+    try { const r = await T('avviaLavoro', tipo); toast(r.gia ? 'Questo lavoro è già in corso' : 'Lavoro avviato: il ponte lo fa a blocchi, anche se chiudi la pagina', 'ok'); loadArchive(); }
+    catch (e) { fail(e); }
+  };
+  $('#moveAll').onclick = lav('riordina_archivio', 'Spostare dentro ARCHIVIO STORICO tutte le cartelle delle targhe che stanno altrove?');
+  $('#renAll').onclick = lav('rinomina_tutte', 'Rinominare tutte le cartelle con la regola GAA (TARGA - NR.AUT COMUNE (SIGLA) - MODELLO COLORE - TITOLARE)?');
+  $('#impHist').onclick = lav('importa_storico', 'Trasformare le foto già presenti nelle cartelle delle targhe in segnalazioni storiche? Non tocca i file su Drive e non crea doppioni.');
+  setInterval(() => { if (!$('#vArchivio').hidden) loadArchive(); }, 15000);
+}
+async function review() {
+  $('#revInfo').textContent = 'Controllo in corso…'; $('#revOut').innerHTML = '';
+  try {
+    const r = await T('reviewIndex');
+    const groups = {}; r.problemi.forEach(p => (groups[p.tipo] = groups[p.tipo] || []).push(p));
+    $('#revInfo').textContent = `${r.controllate} targhe · ${r.problemi.length} cose da guardare · ${r.inCoda} foto in coda per Drive`;
+    $('#revOut').innerHTML = Object.keys(groups).map(g => `<details class="box" style="margin-bottom:8px" ${groups[g].length < 15 ? 'open' : ''}><summary style="cursor:pointer;font-weight:650">${esc(g)} · ${groups[g].length}</summary>
+      ${groups[g].slice(0, 200).map(p => `<div class="issue" data-a="${esc(p.azione || '')}" data-t="${esc(p.targa)}"><span>${p.targa ? plateHtml(p.targa, 24) : '<span class="tag rep">senza targa</span>'}</span>
+        <span class="muted" style="font-size:12.5px;word-break:break-word">${esc(p.attuale || '')}</span>
+        <span>${p.azione === 'crea' ? '<button class="btn btn-ghost btn-sm" data-fix>Crea cartella</button>' : p.targa ? '<button class="btn btn-ghost btn-sm" data-openp>Apri</button>' : ''}</span></div>`).join('')}</details>`).join('') || '<div class="esito ok">Tutto in ordine</div>';
+    $$('[data-fix]').forEach(b => b.onclick = async () => { const d = b.closest('.issue').dataset; b.disabled = true; try { await T('fixIndex', 'crea', d.t); b.textContent = 'In coda'; } catch (e) { b.disabled = false; fail(e); } });
+    $$('[data-openp]').forEach(b => b.onclick = () => openPlate(b.closest('.issue').dataset.t));
+  } catch (e) { $('#revInfo').textContent = ''; fail(e); }
+}
+const NOMI_LAVORI = { importa_storico: 'Importazione storico', riordina_archivio: 'Riordino in Archivio Storico', rinomina_tutte: 'Rinomina cartelle',
+  crea_cartella: 'Crea cartella', rinomina_cartella: 'Rinomina cartella', sposta_segnalazione: 'Sposta foto', cestina: 'Cestino', togli_in_arrivo: 'Pulizia' };
+async function loadArchive() {
+  try {
+    const m = await T('migrationStatus');
+    const grossi = m.lavori.filter(j => ['importa_storico', 'riordina_archivio', 'rinomina_tutte'].includes(j.tipo)).slice(0, 10);
+    const errori = m.lavori.filter(j => j.stato === 'errore');
+    $('#migOut').innerHTML = `<div style="color:var(--ink)">Ultimi ${m.totale} lavori · ${Object.keys(m.perStato).map(k => `${esc(k)}: <b>${m.perStato[k]}</b>`).join(' · ') || 'nessuno'}</div>` +
+      (grossi.length ? `<div class="hist" style="margin-top:8px">${grossi.map(j => `<div>${esc(NOMI_LAVORI[j.tipo] || j.tipo)} · <b>${esc(j.stato)}</b>${j.dati && j.dati.dopo ? ' · arrivato a ' + esc(prettyPlate(j.dati.dopo)) : ''}${j.dati && j.dati.importate ? ' · ' + j.dati.importate + ' foto importate' : ''} · ${esc(fmtDate(j.creato))}</div>`).join('')}</div>` : '') +
+      (errori.length ? `<details style="margin-top:8px"><summary style="cursor:pointer">Lavori con errore (${errori.length})</summary><div class="hist" style="margin-top:6px">${errori.map(j => `<div>${esc(NOMI_LAVORI[j.tipo] || j.tipo)} · ${esc(j.errore || '')}</div>`).join('')}</div></details>` : '');
+  } catch (e) { fail(e); }
+}

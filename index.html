@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Segnalazioni">
+<title>Segnalazioni GAA</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icona-192.png">
+<link rel="apple-touch-icon" href="img/icona-180.png">
+<link rel="stylesheet" href="css/stile.css">
+<style>
+body{min-height:100dvh;overscroll-behavior:none}
+.screen{min-height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 110px)}
+[hidden]{display:none!important}
+
+/* Accesso */
+.auth{display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 56px) 20px 40px;max-width:440px;margin:0 auto}
+.mark{width:72px;height:72px;border-radius:22px;display:flex;align-items:center;justify-content:center}
+.auth h1{font:700 30px/1.1 "Inter Display",-apple-system,sans-serif;letter-spacing:-.025em;margin-top:18px}
+.auth p.sub{color:var(--ink2);margin-top:6px;text-align:center}
+.pin-dots{display:flex;gap:16px;justify-content:center;margin:26px 0 30px}
+.pin-dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(var(--fg),.7);transition:background .12s,transform .2s var(--spring)}
+.pin-dots i.f{background:#fff;transform:scale(1.1)}
+.pin-dots.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.keypad{display:grid;grid-template-columns:repeat(3,76px);gap:14px 24px;justify-content:center}
+.key{width:76px;height:76px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font:400 30px "Inter Display",-apple-system,sans-serif;transition:transform 90ms ease-out,background .1s}
+.key:active{transform:scale(.92);background:rgba(var(--fg),.22)}
+.key small{font:600 9px/1 -apple-system,sans-serif;letter-spacing:.16em;color:var(--ink2);margin-top:2px}
+.form{width:100%;display:flex;flex-direction:column;gap:10px;margin-top:22px}
+.linkbtn{color:var(--amb2);font-weight:600;padding:10px}
+
+/* Barra superiore */
+.top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.top h2{font:700 28px/1.1 "Inter Display",-apple-system,sans-serif;letter-spacing:-.025em}
+.top .sp{flex:1}
+.queue-pill{height:34px;border-radius:999px;padding:0 12px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
+
+/* Scatta */
+.gpscard{border-radius:var(--r-lg);padding:14px 16px;display:flex;align-items:center;gap:12px}
+.gps-dot{width:10px;height:10px;border-radius:50%;background:var(--ink3);flex:none}
+.gps-dot.ok{background:var(--ok);box-shadow:0 0 0 4px rgba(52,211,153,.2)}
+.gps-dot.weak{background:var(--warn);box-shadow:0 0 0 4px rgba(251,179,21,.2)}
+.gps-dot.no{background:var(--crit)}
+.shoot{display:grid;gap:14px;margin-top:14px}
+.big{border-radius:var(--r-lg);padding:22px 20px;display:flex;align-items:center;gap:18px;text-align:left;width:100%;transition:transform 120ms ease-out}
+.big:active{transform:scale(.98)}
+.big .ic{width:62px;height:62px;border-radius:20px;display:flex;align-items:center;justify-content:center;flex:none}
+.big.primary .ic{background:linear-gradient(180deg,#ffbe45,#f39c12);box-shadow:0 10px 26px -10px rgba(246,167,35,.8)}
+.big.secondary .ic{background:rgba(var(--fg),.1)}
+.big b{display:block;font-size:19px;letter-spacing:-.01em}
+.big span{color:var(--ink2);font-size:14px}
+.gallery-link{display:flex;justify-content:center;margin-top:8px}
+
+/* Elenchi */
+.list{display:flex;flex-direction:column;gap:10px}
+.item{border-radius:var(--r-md);padding:10px;display:grid;grid-template-columns:72px 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;transition:transform 120ms ease-out}
+.item:active{transform:scale(.985)}
+.thumb{width:72px;height:56px;border-radius:12px;background:var(--thumb) center/cover no-repeat;overflow:hidden}
+.item .meta{min-width:0}
+.item .pl{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden}
+.item .meta .s{font-size:12.5px;color:var(--ink3);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .rt{font-size:12px;color:var(--ink2);text-align:right}
+.section-title{margin:22px 4px 10px}
+.empty{padding:40px 20px;text-align:center;color:var(--ink2)}
+.empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:6px}
+
+.rank{border-radius:var(--r-md);padding:12px 16px;display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center}
+.rank .p{font:700 18px "Inter Display",-apple-system,sans-serif;color:var(--ink2)}
+.rank.me{box-shadow:inset 0 1px 0 rgba(var(--fg),.2),0 0 0 1.5px rgba(246,167,35,.6)}
+.rank .n{font:700 20px "Inter Display",-apple-system,sans-serif}
+.rank .n small{font:500 12px -apple-system,sans-serif;color:var(--ink3);display:block;text-align:right}
+.podium .p{color:var(--amb2)}
+
+.notif{border-radius:var(--r-md);padding:14px 16px}
+.notif b{display:block}
+.notif .d{font-size:12px;color:var(--ink3);margin-top:6px}
+.notif.new{box-shadow:inset 0 1px 0 rgba(var(--fg),.2),0 0 0 1px rgba(246,167,35,.45)}
+
+/* Barra in basso */
+.tabbar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);height:68px;border-radius:26px;display:grid;grid-template-columns:repeat(4,1fr);z-index:50;max-width:520px;margin:0 auto}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--ink3);position:relative;transition:color .15s,transform 100ms}
+.tab:active{transform:scale(.94)}
+.tab[aria-current="page"]{color:var(--amb2)}
+.tab .badge{position:absolute;top:8px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--crit);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* Pannelli dal basso */
+.sheet-host{position:fixed;inset:0;z-index:100}
+.scrim{position:absolute;inset:0;background:rgba(2,5,12,.6)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92dvh;border-radius:30px 30px 0 0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;will-change:transform}
+.grab-zone{padding:10px 20px 6px;touch-action:none;cursor:grab}
+.grab{width:40px;height:5px;border-radius:3px;background:rgba(var(--fg),.35);margin:0 auto 12px}
+.sheet h3{font:700 22px "Inter Display",-apple-system,sans-serif;letter-spacing:-.02em}
+.sheet-body>*{flex:none}
+.sheet-body{overflow:auto;padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+.preview{position:relative;border-radius:20px;overflow:hidden;background:#000;max-height:240px}
+.preview img{width:100%;max-height:240px;object-fit:cover;display:block}
+.plate-edit{display:flex;align-items:center;gap:12px}
+.plate-input{display:flex;align-items:stretch;height:56px;background:#fbfbf7;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #1b1b1b inset;flex:1;max-width:280px}
+.plate-input .eu{width:26px;background:#1747b8;color:#fff;font:700 13px sans-serif;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
+.plate-input input{flex:1;min-width:0;border:0;background:transparent;outline:0;color:#111;font:800 30px "Inter Display",Inter,"Arial Narrow",sans-serif;text-align:center;letter-spacing:.06em;text-transform:uppercase}
+.ocr-hint{font-size:13px;color:var(--ink2);display:flex;align-items:center;gap:8px;min-height:20px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pos{border-radius:14px;padding:10px 14px;background:rgba(var(--fg),.05);font-size:13.5px;display:flex;gap:10px;align-items:flex-start}
+.hash{font:500 11px var(--mono);color:var(--ink3);word-break:break-all}
+
+/* GAA */
+.seg3{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:14px;background:rgba(var(--fg),.07);gap:3px}
+.seg3 button{height:38px;border-radius:10px;font-size:14px;font-weight:600;color:var(--ink2);transition:background .2s,color .2s}
+.seg3 button[aria-pressed="true"]{background:var(--seg-on);color:var(--seg-on-ink)}
+.vcard{border-radius:16px;padding:12px 14px;font-size:13.5px;background:rgba(var(--fg),.05);border:1px solid rgba(var(--fg),.08)}
+.vcard.warn{border-color:rgba(251,179,21,.55);background:rgba(251,179,21,.08)}
+.vcard b{font-weight:650}
+.diff{color:var(--warn);font-weight:600}
+details.more{border-radius:16px;background:rgba(var(--fg),.04);padding:4px 12px}
+details.more summary{cursor:pointer;padding:10px 2px;font-weight:600;font-size:14.5px;list-style:none;display:flex;align-items:center;gap:8px}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);transition:transform .2s}
+details.more[open] summary::after{transform:rotate(-135deg)}
+details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.pwrow{position:relative}.pwrow button{position:absolute;right:8px;bottom:8px;font-size:12.5px;font-weight:600;color:var(--amb2);padding:4px 6px}
+</style>
+</head>
+<body class="stage">
+
+<!-- ===================== ACCESSO ===================== -->
+<section id="vLogin" class="auth" hidden>
+  <div class="mark glass" style="color:var(--amb2)"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="7" y="10" width="10" height="4" rx="1"/></svg></div>
+  <h1 class="appname">Segnalazioni GAA</h1>
+  <p class="sub">Sezione di Milano</p>
+  <form class="form" id="loginForm" autocomplete="on" onsubmit="return false">
+    <label class="field"><small>Email</small><input id="lEmail" name="username" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="field pwrow"><small>Password</small><input id="lPw" name="password" type="password" autocomplete="current-password" required><button type="button" data-eye="lPw">Mostra</button></label>
+    <button class="btn btn-primary" id="lGo" type="submit">Entra</button>
+    <button class="linkbtn" id="toForgot" type="button">Password dimenticata?</button>
+    <button class="linkbtn" id="toRegister" type="button" style="padding-top:0">Non hai un account? Registrati</button>
+  </form>
+</section>
+
+<section id="vRegister" class="auth" hidden>
+  <h1>Registrati</h1>
+  <p class="sub">Un amministratore approverà la registrazione. Dopo potrai entrare con email e password.</p>
+  <form class="form" onsubmit="return false" autocomplete="on">
+    <label class="field"><small>Nome (come ti vedranno gli altri, deve essere unico)</small><input id="rNome" autocomplete="nickname" maxlength="40"></label>
+    <label class="field"><small>Email</small><input id="rEmail" name="username" type="email" inputmode="email" autocomplete="username" autocapitalize="none"></label>
+    <label class="field pwrow"><small>Password (almeno 8 caratteri, lettere e numeri)</small><input id="rPw" name="new-password" type="password" autocomplete="new-password"><button type="button" data-eye="rPw">Mostra</button></label>
+    <label class="field"><small>Ripeti la password</small><input id="rPw2" type="password" autocomplete="new-password"></label>
+    <button class="btn btn-primary" id="rSend" type="submit">Invia la registrazione</button>
+    <button class="linkbtn" id="toLogin" type="button">Hai già un account? Entra</button>
+  </form>
+</section>
+
+<section id="vForgot" class="auth" hidden>
+  <h1>Password dimenticata</h1>
+  <p class="sub">Avvisiamo gli amministratori: ti daranno una password provvisoria. Al primo accesso sceglierai la tua.</p>
+  <form class="form" onsubmit="return false">
+    <label class="field"><small>Email</small><input id="fEmail" type="email" inputmode="email" autocomplete="username" autocapitalize="none"></label>
+    <button class="btn btn-primary" id="fpSend" type="submit">Avvisa gli amministratori</button>
+    <button class="linkbtn" id="fpBack" type="button">Torna all'accesso</button>
+  </form>
+</section>
+
+<section id="vSent" class="auth" hidden>
+  <div class="mark glass" style="border-radius:50%"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+  <h1 id="sentTitle">Fatto</h1>
+  <p class="sub" id="sentText"></p>
+  <button class="btn btn-ghost" style="margin-top:24px" id="sentBack">Torna all'accesso</button>
+</section>
+
+<!-- ===================== APP ===================== -->
+<main id="vMain" hidden>
+  <section class="screen" id="tabScatta">
+    <div class="top"><h2>Ciao <span id="meName"></span></h2><span class="sp"></span>
+      <button class="queue-pill glass" id="queuePill" hidden><span class="spinner" style="width:14px;height:14px"></span><span id="queueTxt"></span></button>
+      <button class="icon-btn glass" id="menuBtn" aria-label="Profilo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></button>
+    </div>
+    <div class="shoot" style="margin-top:4px">
+      <button class="big primary glass" id="btnUpload">
+        <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1d1203" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span>
+        <div><b>Carica foto timbrata</b><span>Dalla galleria, per esempio da Timestamp Camera. Leggo data e luogo dal timbro.</span></div>
+      </button>
+      <button class="big secondary glass" id="btnCamera">
+        <span class="ic" style="color:var(--amb2)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+        <div><b>Scatta con l'app</b><span>Data, ora e posizione vengono stampate sulla foto.</span></div>
+      </button>
+    </div>
+    <div class="gpscard glass" id="homeHint" hidden style="margin-top:14px;align-items:flex-start">
+      <div style="min-width:0;flex:1"><b style="display:block;font-size:15px">Per restare collegato</b>
+        <span class="muted" style="font-size:13.5px;display:block">Premi Condividi (il quadrato con la freccia) e poi "Aggiungi alla schermata Home". D'ora in poi apri l'app sempre da quell'icona: non dovrai più rifare l'accesso.</span></div>
+      <button type="button" class="btn btn-ghost btn-sm" id="homeHintOk">Fatto</button></div>
+    <div class="gpscard glass" style="margin-top:14px"><span class="gps-dot" id="gpsDot"></span>
+      <div style="min-width:0;flex:1"><b id="gpsTitle" style="display:block;font-size:15px">Posizione</b>
+        <span id="gpsSub" class="muted" style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Serve solo per "Scatta con l'app"</span></div>
+    </div>
+    <input type="file" id="inUpload" accept="image/*" hidden>
+    <input type="file" id="inCamera" accept="image/*" capture="environment" hidden>
+  </section>
+
+  <section class="screen" id="tabInvii" hidden>
+    <div class="top"><h2>I miei invii</h2><span class="sp"></span><span class="muted" id="inviiTot"></span></div>
+    <div id="queueList"></div>
+    <div class="list" id="inviiList"></div>
+    <div style="display:flex;justify-content:center;margin-top:14px"><button class="btn btn-ghost btn-sm" id="inviiMore" hidden>Mostra altri</button></div>
+  </section>
+
+  <section class="screen" id="tabClassifica" hidden>
+    <div class="top"><h2>Classifica</h2><span class="sp"></span><span class="muted">ultimi 30 giorni</span></div>
+    <div class="list" id="rankList"></div>
+  </section>
+
+  <section class="screen" id="tabAvvisi" hidden>
+    <div class="top"><h2>Avvisi</h2></div>
+    <div class="list" id="notifList"></div>
+  </section>
+
+  <nav class="tabbar glass" aria-label="Sezioni">
+    <button class="tab" data-tab="Scatta" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Segnala</button>
+    <button class="tab" data-tab="Invii"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M8 15h4"/></svg>I miei invii</button>
+    <button class="tab" data-tab="Classifica"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Classifica</button>
+    <button class="tab" data-tab="Avvisi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Avvisi<span class="badge" id="notifBadge" hidden></span></button>
+  </nav>
+</main>
+
+<!-- ===================== PANNELLO: SEGNALAZIONE ===================== -->
+<div class="sheet-host" id="formHost" hidden role="dialog" aria-modal="true" aria-labelledby="fTitle">
+  <div class="scrim"></div>
+  <div class="sheet glass-dark">
+    <div class="grab-zone"><div class="grab"></div><h3 id="fTitle">Nuova segnalazione</h3></div>
+    <div class="sheet-body">
+      <div class="preview" id="fPreview"><img id="fImg" alt="Foto"></div>
+      <div class="seg3 no-drag" id="fTipo" role="group" aria-label="Tipo di foto"><button data-t="VETTURA" aria-pressed="true">Vettura</button><button data-t="TARGA" aria-pressed="false">Targa</button><button data-t="SCUDETTO" aria-pressed="false">Scudetto</button></div>
+      <div class="lbl">Targa · controlla prima di inviare</div>
+      <div class="plate-edit"><div class="plate-input"><span class="eu">I</span><input id="fTarga" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB123CD"></div></div>
+      <div class="ocr-hint" id="fOcr"></div>
+      <div class="vcard" id="fVeh" hidden></div>
+      <label class="field"><small>Data e ora della foto</small><input id="fData" type="datetime-local" step="1"></label>
+      <label class="field"><small>Luogo</small><input id="fLuogo" placeholder="Via, civico, città"></label>
+      <div class="lbl" style="margin-top:4px">Cosa hai visto</div>
+      <div class="chips" id="fFlags">
+        <button class="chip" aria-pressed="false" data-flag="segnalaOggi">Segnala oggi</button>
+        <button class="chip" aria-pressed="false" data-flag="strada">Parcheggiata in strada</button>
+        <button class="chip" aria-pressed="false" data-flag="carica">Carica in strada/posteggio</button>
+        <button class="chip" aria-pressed="false" data-flag="uber">Brandizzata Uber</button>
+        <button class="chip" aria-pressed="false" data-flag="bolt">Brandizzata Bolt</button>
+        <button class="chip" aria-pressed="false" data-flag="fuoriComune">Rimessata fuori comune</button>
+        <button class="chip" aria-pressed="false" data-flag="fuoriProvincia">Rimessata fuori provincia</button>
+        <button class="chip" aria-pressed="false" data-flag="fuoriRegione">Rimessata fuori regione</button>
+      </div>
+      <details class="more" id="fMore"><summary>Dati del veicolo</summary><div class="inner">
+        <div class="row2">
+          <label class="field"><small>N. autorizzazione</small><input id="vAut" inputmode="numeric"></label>
+          <label class="field"><small>Comune</small><input id="vComune" list="comuniList"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><small>Modello</small><input id="vModello" placeholder="Es. Mercedes E 220"></label>
+          <label class="field"><small>Colore</small><input id="vColore" list="coloriList"></label>
+        </div>
+        <label class="field"><small>Titolare (se lo conosci)</small><input id="vTitolare"></label>
+      </div></details>
+      <datalist id="comuniList"></datalist>
+      <datalist id="coloriList"><option>NERO</option><option>GRIGIO</option><option>ARGENTO</option><option>BIANCO</option><option>BLU</option></datalist>
+      <label class="field"><small>Note (facoltative)</small><textarea id="fNota" maxlength="1000" rows="2"></textarea></label>
+      <div class="hash" id="fHash" hidden></div>
+      <div style="display:flex;gap:10px;margin-top:6px">
+        <button class="btn btn-ghost" id="fCancel" style="flex:0 0 auto">Annulla</button>
+        <button class="btn btn-primary" id="fSend" style="flex:1">Invia segnalazione</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== PANNELLO: PROFILO ===================== -->
+<div class="sheet-host" id="menuHost" hidden role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="scrim"></div>
+  <div class="sheet glass-dark">
+    <div class="grab-zone"><div class="grab"></div><h3 id="mTitle">Profilo</h3></div>
+    <div class="sheet-body">
+      <p class="muted" id="mWho"></p>
+      <a class="btn btn-ghost" id="mDash" href="#" target="_top" hidden>Apri la dashboard</a>
+      <div class="lbl" style="margin-top:6px" id="mPwTitle">Cambia password</div>
+      <p class="muted" id="mPwHint" hidden style="font-size:13.5px">Stai usando una password provvisoria: scegli la tua per continuare.</p>
+      <form onsubmit="return false" style="display:flex;flex-direction:column;gap:10px">
+        <input type="email" autocomplete="username" id="mUser" hidden>
+        <label class="field pwrow" id="mOldRow"><small>Password attuale (quella che usi adesso)</small><input id="mOld" type="password" autocomplete="current-password"><button type="button" data-eye="mOld">Mostra</button></label>
+        <label class="field pwrow"><small>Nuova password (almeno 8 caratteri, lettere e numeri)</small><input id="mNew" type="password" autocomplete="new-password"><button type="button" data-eye="mNew">Mostra</button></label>
+        <label class="field pwrow"><small>Ripeti la nuova password</small><input id="mNew2" type="password" autocomplete="new-password"><button type="button" data-eye="mNew2">Mostra</button></label>
+        <button class="btn btn-ghost" id="mChange" type="submit">Salva la nuova password</button>
+      </form>
+      <button class="btn btn-danger" id="mLogout" style="margin-top:10px">Esci</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="js/utilita.js"></script>
+<script src="js/ocr.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>

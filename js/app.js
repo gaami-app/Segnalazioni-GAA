@@ -1,0 +1,455 @@
+/* Segnalazioni GAA — logica dell'app */
+const S = { token: null, me: store('me'), gps: null, addr: '', addrAt: null, page: 0, current: null, editing: null,
+  sending: false, lastSeen: store('lastSeen') || '', veh: null, tipo: 'VETTURA' };
+
+/** ID di questo dispositivo (serve per il limite dei dispositivi) */
+function deviceId() {
+  let d = store('device');
+  if (!d) { d = 'dev-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); store('device', d); }
+  return d;
+}
+function deviceDesc() {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Dispositivo';
+  const br = /CriOS|Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : /Firefox/.test(ua) ? 'Firefox' : '';
+  return (os + ' ' + br).trim();
+}
+
+/* ---------------------------------------------------------------- avvio */
+document.addEventListener('DOMContentLoaded', () => {
+  bindAuth(); bindMain(); bindForm(); bindMenu();
+  $$('[data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'Mostra' : 'Nascondi'; });
+  window.addEventListener('gaa-recupero', () => { if (S.token) openMenu(true); });
+  (async () => {
+    try {
+      const { data } = await sb.auth.getSession();
+      if (!data.session) return show('vLogin');
+      if (!(await API.dispositivoValido(deviceId()))) {
+        await sb.auth.signOut();
+        show('vLogin'); return toast('Sei entrato da un altro telefono: qui serve di nuovo l\'accesso', 'err');
+      }
+      S.token = 'supabase'; enterApp();
+    } catch (e) {
+      // senza rete: se c'era un accesso si entra lo stesso, le foto partono quando torna il segnale
+      const { data } = await sb.auth.getSession().catch(() => ({ data: {} }));
+      if (data && data.session) { S.token = 'supabase'; enterApp(); } else show('vLogin');
+    }
+  })();
+});
+
+function show(id) {
+  ['vLogin', 'vRegister', 'vForgot', 'vSent', 'vMain'].forEach(v => ($('#' + v).hidden = v !== id));
+  window.scrollTo(0, 0);
+}
+
+function sessionError(e) {
+  if (String(e && e.message).indexOf('SESSIONE_SCADUTA') >= 0) {
+    S.token = null; sb.auth.signOut().catch(() => {});
+    toast('Accesso scaduto: rientra con email e password', 'err'); show('vLogin'); return true;
+  }
+  return false;
+}
+
+function busy(b, on, label) { b.disabled = on; if (on) { b.dataset.l = b.textContent; b.innerHTML = '<span class="spinner"></span>'; } else b.textContent = label || b.dataset.l; }
+
+/* ---------------------------------------------------------------- accesso */
+function bindAuth() {
+  $('#lEmail').value = store('email') || '';
+  $('#lGo').onclick = async () => {
+    const email = $('#lEmail').value.trim(), pw = $('#lPw').value;
+    if (!email || !pw) return toast('Scrivi email e password', 'err');
+    const b = $('#lGo'); busy(b, true);
+    try {
+      const r = await run('login', email, pw, deviceId(), deviceDesc());
+      S.token = r.token; S.me = r.me; store('me', r.me); store('email', email);
+      $('#lPw').value = ''; enterApp();
+    } catch (e) { toast(e.message, 'err'); if (navigator.vibrate) navigator.vibrate(60); }
+    finally { busy(b, false, 'Entra'); }
+  };
+  $('#toRegister').onclick = () => show('vRegister');
+  $('#toForgot').onclick = () => { $('#fEmail').value = $('#lEmail').value; show('vForgot'); };
+  $('#toLogin').onclick = () => show('vLogin');
+  $('#fpBack').onclick = () => show('vLogin');
+  $('#sentBack').onclick = () => show('vLogin');
+  $('#rSend').onclick = async () => {
+    if ($('#rPw').value !== $('#rPw2').value) return toast('Le due password non coincidono', 'err');
+    const b = $('#rSend'); busy(b, true);
+    try {
+      await run('register', { nome: $('#rNome').value, email: $('#rEmail').value, password: $('#rPw').value });
+      store('email', $('#rEmail').value.trim());
+      $('#sentTitle').textContent = 'Registrazione inviata';
+      $('#sentText').textContent = 'Quando un amministratore approva la registrazione potrai entrare con la tua email e la password scelta.';
+      show('vSent');
+    } catch (e) { toast(e.message, 'err'); }
+    finally { busy(b, false, 'Invia la registrazione'); }
+  };
+  $('#fpSend').onclick = async () => {
+    const b = $('#fpSend'); busy(b, true);
+    try {
+      await run('forgotPassword', $('#fEmail').value);
+      $('#sentTitle').textContent = 'Richiesta inviata';
+      $('#sentText').textContent = 'Abbiamo avvisato gli amministratori: ti daranno una password provvisoria. Entra con quella e l\'app ti farà scegliere la tua.';
+      show('vSent');
+    } catch (e) { toast(e.message, 'err'); }
+    finally { busy(b, false, 'Avvisa gli amministratori'); }
+  };
+}
+
+/* ---------------------------------------------------------------- app */
+let started = false;
+function enterApp() {
+  show('vMain');
+  // Su iPhone/iPad fuori dall'icona della Home, Safari dimentica l'accesso: lo diciamo una volta
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), home = window.navigator.standalone === true;
+  $('#homeHint').hidden = !(ios && !home && !store('homeHint'));
+  $('#homeHintOk').onclick = () => { store('homeHint', 1); $('#homeHint').hidden = true; };
+  $('#meName').textContent = S.me ? S.me.nome : '';
+  run('me', S.token).then(m => {
+    S.me = m; store('me', m); $('#meName').textContent = m.nome;
+    if (m.devePwd) openMenu(true);
+  }).catch(sessionError);
+  if (started) return; started = true;
+  startGps(); loadComuni(); refreshQueuePill(); processQueue(); loadNotifications();
+  setInterval(loadNotifications, 120000);
+  setInterval(processQueue, 30000);
+}
+
+function bindMain() {
+  $$('.tab').forEach(t => t.onclick = () => openTab(t.dataset.tab));
+  $('#btnUpload').onclick = () => $('#inUpload').click();
+  $('#btnCamera').onclick = () => $('#inCamera').click();
+  $('#inUpload').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openNew(f, 'Foto caricata'); };
+  $('#inCamera').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openNew(f, 'Fotocamera app'); };
+  $('#queuePill').onclick = () => openTab('Invii');
+  $('#inviiMore').onclick = () => { S.page++; loadInvii(true); };
+  window.addEventListener('online', processQueue);
+}
+
+function openTab(name) {
+  $$('.tab').forEach(t => t.dataset.tab === name ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
+  ['Scatta', 'Invii', 'Classifica', 'Avvisi'].forEach(n => ($('#tab' + n).hidden = n !== name));
+  window.scrollTo(0, 0);
+  if (name === 'Invii') { S.page = 0; loadInvii(false); }
+  if (name === 'Classifica') loadRank();
+  if (name === 'Avvisi') renderNotifications(true);
+}
+
+/* ---------------------------------------------------------------- posizione (solo per "Scatta con l'app") */
+function startGps() {
+  if (!navigator.geolocation) return setGps('no', 'Posizione non disponibile', 'Il telefono non fornisce la posizione');
+  navigator.geolocation.watchPosition(p => {
+    const prev = S.gps;
+    S.gps = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, t: Date.now() };
+    const weak = p.coords.accuracy > 60;
+    setGps(weak ? 'weak' : 'ok', weak ? `Posizione approssimativa (±${Math.round(p.coords.accuracy)} m)` : `Posizione attiva (±${Math.round(p.coords.accuracy)} m)`, S.addr || 'Cerco l\'indirizzo…');
+    const moved = !prev || !S.addrAt || dist(prev, S.gps) > 40 || Date.now() - S.addrAt > 120000;
+    if (moved && navigator.onLine) {
+      S.addrAt = Date.now();
+      run('reverseGeocode', S.token, S.gps.lat, S.gps.lng).then(a => { S.addr = a || ''; $('#gpsSub').textContent = a || 'Indirizzo non trovato'; }).catch(e => sessionError(e));
+    }
+  }, err => setGps('no', 'Posizione non disponibile', err.code === 1 ? 'Consenti la posizione nelle impostazioni del browser' : 'Al chiuso o senza GPS: scriverai il luogo a mano'),
+  { enableHighAccuracy: true, maximumAge: 15000, timeout: 30000 });
+}
+function setGps(cls, title, sub) { $('#gpsDot').className = 'gps-dot ' + cls; $('#gpsTitle').textContent = title; $('#gpsSub').textContent = sub || ''; }
+function dist(a, b) { const R = 6371e3, r = Math.PI / 180; const x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) / 2 * r), y = (b.lat - a.lat) * r; return Math.sqrt(x * x + y * y) * R; }
+function freshGps() { return S.gps && Date.now() - S.gps.t < 120000 ? S.gps : null; }
+
+/* ---------------------------------------------------------------- foto */
+/** Copia con data, ora, luogo e coordinate stampati (solo per le foto scattate con l'app) */
+async function stampImage(file, lines) {
+  const img = await loadImage(file);
+  const w0 = img.width, h0 = img.height, sc = Math.min(1, 4096 / Math.max(w0, h0), Math.sqrt(16000000 / (w0 * h0)));
+  const w = Math.round(w0 * sc), h = Math.round(h0 * sc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const fs = Math.max(16, Math.round(w / 42)), pad = Math.round(fs * .8), L = lines.filter(Boolean);
+  const bandH = pad * 2 + L.length * fs * 1.35;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(0, h - bandH, w, bandH);
+  g.font = `600 ${fs}px ui-monospace, Menlo, monospace`; g.fillStyle = '#ffd27a'; g.textBaseline = 'top';
+  L.forEach((l, i) => g.fillText(l, pad, h - bandH + pad + i * fs * 1.35, w - pad * 2));
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92));
+  return { data: (await readAsDataURL(blob)).split(',')[1], mime: 'image/jpeg' };
+}
+
+function uid() { return 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+
+/* ---------------------------------------------------------------- pannello segnalazione */
+let formSheet, menuSheet;
+function bindForm() {
+  formSheet = Sheet($('#formHost'), { onClose: () => { S.current = null; S.editing = null; } });
+  $$('#fFlags .chip').forEach(c => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
+  $$('#fTipo button').forEach(b => b.onclick = () => setTipo(b.dataset.t));
+  $('#fCancel').onclick = () => formSheet.close();
+  $('#fSend').onclick = submitForm;
+  let tm;
+  $('#fTarga').addEventListener('input', e => {
+    const v = normPlate(e.target.value); if (v !== e.target.value) e.target.value = v;
+    clearTimeout(tm); tm = setTimeout(() => lookupVehicle(v), 400);
+  });
+  ['vAut', 'vComune', 'vModello', 'vColore', 'vTitolare'].forEach(id => $('#' + id).addEventListener('input', renderVehicle));
+}
+function setTipo(t) { S.tipo = t; $$('#fTipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); }
+function setFlags(o) { $$('#fFlags .chip').forEach(c => c.setAttribute('aria-pressed', o && o[c.dataset.flag] ? 'true' : 'false')); }
+function getFlags() { const o = {}; $$('#fFlags .chip').forEach(c => (o[c.dataset.flag] = c.getAttribute('aria-pressed') === 'true')); return o; }
+const VFIELDS = { autorizzazione: 'vAut', comune: 'vComune', modello: 'vModello', colore: 'vColore', titolare: 'vTitolare' };
+const VLABEL = { autorizzazione: 'Autorizzazione', comune: 'Comune', modello: 'Modello', colore: 'Colore', titolare: 'Titolare' };
+function vehInput() { const o = {}; Object.keys(VFIELDS).forEach(k => { const v = $('#' + VFIELDS[k]).value.trim(); if (v) o[k] = v.replace(/\s*\([A-Z]{2}\)\s*$/, ''); }); return o; }
+
+async function lookupVehicle(t) {
+  S.veh = null; renderVehicle();
+  if (!/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(t)) return;
+  try { const v = await run('checkVehicle', S.token, t); if (normPlate($('#fTarga').value) === t) { S.veh = v || { nuova: true, targa: t }; renderVehicle(); } } catch (e) { sessionError(e); }
+}
+
+/** Mostra i dati dell'Indice e segnala subito se quelli scritti non coincidono */
+function renderVehicle() {
+  const box = $('#fVeh'), v = S.veh;
+  if (!v || S.editing) { box.hidden = true; return; }
+  box.hidden = false;
+  if (v.nuova) { box.className = 'vcard'; box.innerHTML = '<b>Targa nuova</b> · verrà creata la sua cartella. Se puoi, aggiungi i dati del veicolo.'; return; }
+  const mine = vehInput(), diffs = Object.keys(mine).filter(k => v[k] && mine[k].toUpperCase() !== String(v[k]).toUpperCase());
+  const known = ['autorizzazione', 'comune', 'modello', 'colore', 'titolare'].filter(k => v[k]).map(k => `${VLABEL[k]}: <b>${esc(v[k])}</b>`);
+  box.className = 'vcard' + (diffs.length ? ' warn' : '');
+  box.innerHTML = `<div><b>Già nell'Indice</b>${v.ultimaSegnalazione ? ' · ultima segnalazione ' + esc(fmtDate(v.ultimaSegnalazione)) : ''}</div>
+    <div class="muted" style="margin-top:4px">${known.join(' · ') || 'Nessun dato del veicolo: aggiungili se li conosci.'}</div>
+    ${diffs.length ? `<div class="diff" style="margin-top:6px">Attenzione: ${diffs.map(k => `${VLABEL[k]} diverso (Indice "${esc(v[k])}", tu "${esc(mine[k])}")`).join('; ')}. Verrà segnalato all'amministratore.</div>` : ''}`;
+}
+
+async function openNew(file, modalita) {
+  S.editing = null; S.veh = null;
+  const camera = modalita === 'Fotocamera app';
+  let when = camera ? new Date() : null, pos = camera ? freshGps() : null;
+  let luogo = camera && pos ? S.addr : '';
+  if (!camera) {
+    try {
+      const ex = window.exifr ? await exifr.parse(file, { gps: true, pick: ['DateTimeOriginal', 'latitude', 'longitude'] }) : null;
+      if (ex && ex.DateTimeOriginal instanceof Date) when = ex.DateTimeOriginal;
+      if (ex && typeof ex.latitude === 'number') pos = { lat: ex.latitude, lng: ex.longitude, acc: 0 };
+    } catch (e) { /* foto senza dati interni */ }
+  }
+  S.current = { file, modalita, pos };
+  $('#fTitle').textContent = camera ? 'Nuova segnalazione' : 'Foto caricata';
+  $('#fPreview').hidden = false; $('#fImg').src = URL.createObjectURL(file);
+  ['fTarga', 'fNota', 'vAut', 'vComune', 'vModello', 'vColore', 'vTitolare'].forEach(id => ($('#' + id).value = ''));
+  $('#fData').value = toLocalInput(when); $('#fLuogo').value = luogo || '';
+  setFlags({}); setTipo('VETTURA'); $('#fMore').open = false; renderVehicle();
+  $('#fSend').textContent = 'Invia segnalazione'; $('#fHash').hidden = true; $('#fTarga').disabled = false;
+  $('#fOcr').hidden = camera;
+  $('#fOcr').innerHTML = '<span class="spinner" style="width:14px;height:14px"></span> Leggo data e luogo dal timbro…';
+  formSheet.open();
+  if (pos && !luogo) run('reverseGeocode', S.token, pos.lat, pos.lng).then(a => { if (S.current && S.current.file === file && !$('#fLuogo').value) $('#fLuogo').value = a || ''; }).catch(() => {});
+  if (camera) return;                    // con la fotocamera dell'app data e luogo sono già quelli veri
+  const r = await readPhoto(file);
+  if (!S.current || S.current.file !== file) return;
+  const found = [];
+  if (r.targa && !$('#fTarga').value) { $('#fTarga').value = r.targa; found.push('targa'); lookupVehicle(r.targa); }
+  if (r.date) { $('#fData').value = toLocalInput(r.date); found.push('data'); }
+  if (r.addr && !$('#fLuogo').value) { $('#fLuogo').value = r.addr; found.push('luogo'); }
+  $('#fOcr').innerHTML = found.length ? `<span style="color:var(--ok)">✓</span> Letti in automatico: ${found.join(', ')}. Controllali.` : 'Timbro non leggibile: controlla data e luogo.';
+}
+
+async function submitForm() {
+  const targa = normPlate($('#fTarga').value);
+  if (targa && !/^[A-Z0-9]{5,10}$/.test(targa)) return toast('Targa non valida', 'err');
+  const flags = getFlags(), b = $('#fSend');
+  const dataFoto = $('#fData').value ? new Date($('#fData').value) : null;
+
+  if (S.editing) {
+    busy(b, true);
+    try {
+      const r = await run('updateMyReport', S.token, S.editing.id, { targa, luogo: $('#fLuogo').value, nota: $('#fNota').value, flags });
+      toast(r.modifiche ? 'Modifica salvata' : 'Nessuna modifica', 'ok'); formSheet.close(); loadInvii(false);
+    } catch (e) { if (!sessionError(e)) toast(e.message, 'err'); }
+    finally { busy(b, false, 'Salva le modifiche'); }
+    return;
+  }
+  const cur = S.current; if (!cur) return;
+  if (!targa && !confirm('Inviare senza targa? Potrai completarla dopo da "I miei invii".')) return;
+  const luogo = $('#fLuogo').value.trim();
+  busy(b, true);
+  try {
+    const file = cur.file;
+    if (file.size > 15 * 1048576) throw new Error('Foto troppo grande (max 15 MB)');
+    const original = await readAsDataURL(file);
+    const mime = original.slice(5, original.indexOf(';')) || 'image/jpeg';
+    let annotata = null;
+    if (cur.modalita === 'Fotocamera app') {
+      const when = (dataFoto || new Date()).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      annotata = await stampImage(file, [when, luogo, cur.pos ? `${cur.pos.lat.toFixed(5)} N  ${cur.pos.lng.toFixed(5)} E  ±${Math.round(cur.pos.acc || 0)} m` : 'Posizione GPS non disponibile']);
+    }
+    const id = uid();
+    await qAdd({ clientId: id, createdAt: Date.now(), thumb: await smallThumb(file), error: '', payload: {
+      clientId: id, targa, tipoFoto: S.tipo, modalita: cur.modalita, dataFoto: dataFoto ? dataFoto.toISOString() : '', luogo,
+      lat: cur.pos ? cur.pos.lat : '', lng: cur.pos ? cur.pos.lng : '', nota: $('#fNota').value.trim(), flags, veicolo: vehInput(),
+      originale: { data: original.split(',')[1], mime }, annotata } });
+    formSheet.close();
+    if (navigator.vibrate) navigator.vibrate(30);
+    toast(navigator.onLine ? 'Segnalazione in invio' : 'Senza rete: la invio appena torna il segnale', 'ok');
+    refreshQueuePill(); processQueue();
+  } catch (e) { toast(e.message, 'err'); }
+  finally { busy(b, false, 'Invia segnalazione'); }
+}
+
+/* ---------------------------------------------------------------- coda (funziona anche senza rete) */
+let dbp = null, memQ = [];
+function db() {
+  if (dbp) return dbp;
+  dbp = new Promise(res => {
+    try { const r = indexedDB.open('gaa-segnalazioni', 1); r.onupgradeneeded = () => r.result.createObjectStore('queue', { keyPath: 'clientId' }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }
+    catch (e) { res(null); }
+  });
+  return dbp;
+}
+async function qTx(mode, fn) {
+  const d = await db(); if (!d) return fn(null);
+  return new Promise((res, rej) => { const tx = d.transaction('queue', mode); const out = fn(tx.objectStore('queue')); tx.oncomplete = () => res(out && out.result !== undefined ? out.result : out); tx.onerror = () => rej(tx.error); });
+}
+async function qAdd(item) { const d = await db(); if (!d) { memQ = memQ.filter(x => x.clientId !== item.clientId).concat(item); return; } return qTx('readwrite', st => st.put(item)); }
+async function qAll() { const d = await db(); if (!d) return memQ.slice(); return qTx('readonly', st => st.getAll()).then(r => (r || []).sort((a, b) => a.createdAt - b.createdAt)); }
+async function qDel(id) { const d = await db(); if (!d) { memQ = memQ.filter(x => x.clientId !== id); return; } return qTx('readwrite', st => st.delete(id)); }
+
+async function refreshQueuePill() {
+  const all = await qAll();
+  $('#queuePill').hidden = !all.length;
+  $('#queueTxt').textContent = all.length === 1 ? '1 in invio' : all.length + ' in invio';
+  if (!$('#tabInvii').hidden) renderQueue(all);
+}
+
+async function processQueue() {
+  if (S.sending || !S.token || !navigator.onLine) return;
+  S.sending = true;
+  try {
+    for (const it of await qAll()) {
+      if (it.error) continue;
+      try {
+        const r = await run('submitReport', S.token, it.payload);
+        await qDel(it.clientId);
+        if (r && r.differenze && Object.keys(r.differenze).length) toast('Inviata. I dati del veicolo erano diversi dall\'Indice: avvisato l\'amministratore', 'ok');
+        else if (Date.now() - it.createdAt > 60000) toast('Una foto rimasta in attesa è stata inviata', 'ok');
+      } catch (e) {
+        if (sessionError(e)) break;
+        const msg = String(e.message || '');
+        if (/network|rete|failed to fetch|timeout|NetworkError/i.test(msg) || !navigator.onLine) break;
+        it.error = msg; await qAdd(it);
+      }
+      refreshQueuePill();
+    }
+  } finally { S.sending = false; refreshQueuePill(); }
+}
+
+function renderQueue(items) {
+  const box = $('#queueList');
+  if (!items.length) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="lbl section-title" style="margin-top:0">In attesa di invio</div><div class="list">${items.map(it => `
+    <div class="item glass"><div class="thumb" style="background-image:url('${it.thumb}')"></div>
+      <div class="meta"><div class="pl">${plateHtml(it.payload.targa, 26)} ${it.error ? '<span class="tag rep">Errore</span>' : '<span class="tag pend">In attesa</span>'}</div>
+        <div class="s">${esc(it.error || (navigator.onLine ? 'Invio in corso…' : 'Senza rete: parte appena torna il segnale'))}</div></div>
+      <div class="rt">${it.error ? `<button class="btn btn-ghost btn-sm" data-retry="${esc(it.clientId)}">Riprova</button><button class="btn btn-sm" style="color:var(--crit)" data-del="${esc(it.clientId)}">Elimina</button>` : ''}</div>
+    </div>`).join('')}</div>`;
+  $$('[data-retry]', box).forEach(b => b.onclick = async () => { const it = (await qAll()).find(x => x.clientId === b.dataset.retry); if (it) { it.error = ''; await qAdd(it); processQueue(); } });
+  $$('[data-del]', box).forEach(b => b.onclick = async () => { await qDel(b.dataset.del); refreshQueuePill(); });
+}
+
+/* ---------------------------------------------------------------- i miei invii */
+async function loadInvii(append) {
+  qAll().then(renderQueue);
+  const list = $('#inviiList');
+  if (!append) list.innerHTML = Array.from({ length: 4 }, () => '<div class="skeleton" style="height:76px"></div>').join('');
+  try {
+    const r = await run('myReports', S.token, S.page);
+    $('#inviiTot').textContent = r.totale ? r.totale + ' in totale' : '';
+    const html = r.items.map(it => swipeWrap(it.id, `<button class="item glass" data-id="${esc(it.id)}">
+        <div class="thumb" style="${it.thumb ? `background-image:url('${it.thumb}')` : ''}"></div>
+        <div class="meta"><div class="pl">${plateHtml(it.targa, 26)} ${!it.targa ? '<span class="tag pend">Da completare</span>' : it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
+          <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
+        <div class="rt">${esc(fmtDate(it.dataFoto || it.ricevuta))}</div></button>`, true)).join('');
+    if (append) list.insertAdjacentHTML('beforeend', html);
+    else list.innerHTML = html || '<div class="empty"><b>Nessun invio</b>Le tue segnalazioni compariranno qui.</div>';
+    S.items = (append ? (S.items || []) : []).concat(r.items);
+    $('#inviiMore').hidden = !r.altre;
+    $$('.item[data-id]', list).forEach(b => b.onclick = () => openEdit(S.items.find(x => x.id === b.dataset.id)));
+    swipeDelete(list, { title: 'Eliminare la segnalazione?', text: 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive (recuperabile per 30 giorni dagli amministratori).',
+      onDelete: async id => { await run('deleteReport', S.token, id); S.items = S.items.filter(x => x.id !== id); } });
+  } catch (e) { if (!sessionError(e)) list.innerHTML = `<div class="empty"><b>Non riesco a caricare</b>${esc(e.message)}</div>`; }
+}
+
+function openEdit(it) {
+  if (!it) return;
+  S.editing = it; S.current = null; S.veh = null;
+  $('#fTitle').textContent = it.targa ? 'Modifica segnalazione' : 'Completa la segnalazione';
+  $('#fPreview').hidden = !it.thumb; $('#fImg').src = it.thumb || '';
+  $('#fTarga').value = it.targa; $('#fLuogo').value = it.luogo; $('#fNota').value = it.nota;
+  $('#fData').value = toLocalInput(it.dataFoto ? new Date(it.dataFoto.replace(' ', 'T')) : null); $('#fData').disabled = true;
+  setFlags(it); setTipo(it.tipoFoto || 'VETTURA');
+  $('#fOcr').hidden = false; $('#fOcr').textContent = 'La foto non si può modificare: puoi correggere targa, luogo, spunte e note.';
+  renderVehicle();
+  $('#fHash').hidden = !it.hash; $('#fHash').textContent = 'Impronta dell\'originale: ' + it.hash;
+  $('#fSend').textContent = 'Salva le modifiche';
+  formSheet.open();
+  setTimeout(() => ($('#fData').disabled = false), 0);
+}
+
+/* ---------------------------------------------------------------- classifica, avvisi, comuni */
+async function loadRank() {
+  const box = $('#rankList');
+  box.innerHTML = Array.from({ length: 5 }, () => '<div class="skeleton" style="height:58px"></div>').join('');
+  try {
+    const r = await run('myLeaderboard', S.token);
+    box.innerHTML = r.length ? r.map(x => `<div class="rank glass${x.io ? ' me' : ''}${x.pos <= 3 ? ' podium' : ''}"><span class="p">${x.pos}</span>
+      <b>${esc(x.nome)}${x.io ? ' <span class="faint" style="font-weight:500">(tu)</span>' : ''}</b><span class="n">${x.mese}<small>${x.totale} in totale</small></span></div>`).join('')
+      : '<div class="empty"><b>Ancora nessuna segnalazione</b>La classifica comparirà con i primi invii.</div>';
+  } catch (e) { if (!sessionError(e)) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function loadNotifications() {
+  if (!S.token) return;
+  try { S.notif = await run('myNotifications', S.token); renderNotifications(false); } catch (e) { sessionError(e); }
+}
+function renderNotifications(markSeen) {
+  const list = S.notif || [], unseen = list.filter(n => n.data > S.lastSeen).length;
+  $('#notifBadge').hidden = !unseen || markSeen; $('#notifBadge').textContent = unseen;
+  $('#notifList').innerHTML = list.length ? list.map(n => `<div class="notif glass${n.data > S.lastSeen ? ' new' : ''}"><b>${esc(n.titolo)}</b><div>${esc(n.testo)}</div><div class="d">${esc(fmtDate(n.data))}</div></div>`).join('')
+    : '<div class="empty"><b>Nessun avviso</b>Qui trovi i messaggi del sindacato.</div>';
+  if (markSeen && list.length) { S.lastSeen = list[0].data; store('lastSeen', S.lastSeen); }
+}
+async function loadComuni() {
+  try {
+    const list = await run('listComuni', S.token), dl = $('#comuniList'), frag = document.createDocumentFragment();
+    dl.innerHTML = '';
+    list.forEach(c => { const o = document.createElement('option'); o.value = c.p ? `${c.n} (${c.p})` : c.n; frag.appendChild(o); });
+    dl.appendChild(frag);
+  } catch (e) { sessionError(e); }
+}
+
+/* ---------------------------------------------------------------- profilo */
+function bindMenu() {
+  menuSheet = Sheet($('#menuHost'), { onClose: () => { if (S.me && S.me.devePwd) setTimeout(() => openMenu(true), 50); } });
+  $('#menuBtn').onclick = () => openMenu(false);
+  $('#mChange').onclick = async () => {
+    const b = $('#mChange'); busy(b, true);
+    try {
+      if ($('#mNew').value !== $('#mNew2').value) throw new Error('Le due password nuove non sono uguali');
+      await run('changePassword', S.token, $('#mOld').value, $('#mNew').value);
+      toast('Password cambiata', 'ok'); $('#mOld').value = $('#mNew').value = $('#mNew2').value = '';
+      if (S.me) { S.me.devePwd = false; store('me', S.me); }
+      $('#mPwHint').hidden = true; menuSheet.close();
+    } catch (e) { if (!sessionError(e)) toast(e.message, 'err'); }
+    finally { busy(b, false, 'Salva la nuova password'); }
+  };
+  $('#mLogout').onclick = async () => {
+    const pending = (await qAll()).length;
+    if (pending && !confirm(`Hai ${pending} foto non ancora inviate. Resteranno sul telefono e partiranno al prossimo accesso. Uscire?`)) return;
+    run('logout').catch(() => {});
+    S.token = null; if (S.me) S.me.devePwd = false; menuSheet.close(); show('vLogin');
+  };
+}
+function openMenu(forced) {
+  $('#mWho').textContent = S.me ? `${S.me.nome} · ${S.me.ruolo} · ${S.me.email}` : '';
+  $('#mUser').value = S.me ? S.me.email : '';
+  $('#mPwHint').hidden = !forced;
+  $('#mOldRow').hidden = !!forced;            // dopo una password provvisoria non serve riscrivere quella attuale
+  const staff = S.me && (S.me.ruolo === 'Admin' || S.me.ruolo === 'Supervisor');
+  $('#mDash').hidden = !staff;
+  if (staff) $('#mDash').href = 'admin.html';
+  menuSheet.open();
+  if (forced) setTimeout(() => $('#mNew').focus(), 300);
+}
