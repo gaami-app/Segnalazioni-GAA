@@ -107,6 +107,7 @@
 .leaflet-popup-content .pp .r{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
 .leaflet-popup-content .pp .r:first-child{border-top:0;padding-top:0}
 .leaflet-popup-content .pp small{color:#8b95a8}
+.leaflet-popup-content .pp .del{background:rgba(220,60,61,.18)!important;color:#ff8a8b!important}
 .leaflet-popup-content .pp button{align-self:flex-start;margin-top:2px;padding:6px 10px;border-radius:9px;background:#f6a723;color:#1d1203;font-weight:650;font-size:12.5px}
 .leaflet-container a.leaflet-popup-close-button{color:#8b95a8}
 
@@ -246,6 +247,7 @@
         <label class="ctl glass">Modo <select id="fMod"><option value="">Tutti</option></select></label>
         <label class="ctl glass">Dal <input type="date" id="fDa"></label>
         <label class="ctl glass">Al <input type="date" id="fA"></label>
+        <label class="ctl glass">Ordina <select id="fSort"><option value="foto_desc">Data foto, più recenti</option><option value="foto_asc">Data foto, più vecchie</option><option value="ric_desc">Arrivate di recente</option><option value="targa_asc">Targa A → Z</option><option value="targa_desc">Targa Z → A</option></select></label>
         <label class="ctl glass"><input type="checkbox" id="fNoT"> Senza targa</label>
       </div>
       <div class="kpis" id="kpis"></div>
@@ -389,7 +391,7 @@
           <label class="field"><small>Targa</small><input id="eTarga" maxlength="10"></label>
           <label class="field"><small>Luogo</small><input id="eLuogo"></label></div>
         <label class="field" style="margin-top:8px"><small>Note</small><input id="eNota"></label>
-        <div style="display:flex;gap:10px;margin-top:10px;align-items:center"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px">La foto non si modifica. Ogni correzione va nelle notifiche.</span></div>
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px;flex:1;min-width:160px">La foto non si modifica. Ogni correzione va nelle notifiche.</span><button class="btn btn-danger btn-sm" id="eDel">Elimina questa segnalazione</button></div>
         <div class="hist" id="pHist" style="margin-top:10px"></div>
         <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--ink3);margin-top:8px" id="pHash"></div></div>
       <div class="box"><div class="lbl" style="margin-bottom:8px">Fascicolo per l'esposto</div>

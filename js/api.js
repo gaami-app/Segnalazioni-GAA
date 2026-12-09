@@ -171,7 +171,7 @@ window.API = {
       client_id: p.clientId, targa: p.targa || null, tipo_foto: p.tipoFoto || 'VETTURA', modalita: p.modalita,
       data_foto: p.dataFoto || null, luogo: p.luogo || null, lat: p.lat === '' ? null : p.lat, lng: p.lng === '' ? null : p.lng,
       nota: p.nota || null, hash, foto_path: `${base}.${ext}`, copia_path: copia, miniatura_path: mini,
-      veicolo_proposto: Object.keys(v).length ? { nr_aut: v.autorizzazione, comune: v.comune, modello: v.modello, colore: v.colore, titolare: v.titolare } : null
+      veicolo_proposto: Object.keys(v).length ? { nr_aut: v.autorizzazione, comune: v.comune, sigla: v.provincia ? String(v.provincia).toUpperCase().slice(0, 2) : undefined, modello: v.modello, colore: v.colore, titolare: v.titolare } : null
     };
     Object.keys(FLAG_COL).forEach(k => (row[FLAG_COL[k]] = !!(p.flags && p.flags[k])));
     const { data, error } = await sb.from('segnalazioni').insert(row).select('id').single();

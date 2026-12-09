@@ -42,7 +42,11 @@ Object.assign(window.API, {
     if (f.da) q = q.gte('ricevuta', new Date(f.da + 'T00:00:00').toISOString());
     if (f.a) q = q.lte('ricevuta', new Date(f.a + 'T23:59:59').toISOString());
     if (f.senzaTarga) q = q.is('targa', null);
-    const { data, count } = await ok(q.order('ricevuta', { ascending: false }).range(pg * n, pg * n + n - 1));
+    const o = f.ordina || 'foto_desc';
+    if (o === 'foto_desc' || o === 'foto_asc') q = q.order('data_foto', { ascending: o === 'foto_asc', nullsFirst: false }).order('ricevuta', { ascending: o === 'foto_asc' });
+    else if (o === 'targa_asc' || o === 'targa_desc') q = q.order('targa', { ascending: o === 'targa_asc', nullsFirst: false }).order('data_foto', { ascending: false, nullsFirst: false });
+    else q = q.order('ricevuta', { ascending: false });
+    const { data, count } = await ok(q.order('id').range(pg * n, pg * n + n - 1));
     const nm = await nomi(), targhe = [...new Set(data.map(r => r.targa).filter(Boolean))];
     const volte = targhe.length ? (await ok(sb.rpc('dash_volte', { p_targhe: targhe }))).data || {} : {};
     const items = data.map(r => Object.assign(pubReport(r), { nome: nm[r.autore_email] || r.autore_email || '—', volte: volte[r.targa] || 0 }));
@@ -56,7 +60,7 @@ Object.assign(window.API, {
     return out;
   },
   async photo(_t, id) { const r = await ponte('foto', { id }); return r.dataUrl || ''; },
-  async deleteReport(_t, id) { const { data } = await ok(sb.from('segnalazioni').delete().eq('id', id).select('id')); if (!data.length) throw new Error('Solo gli Admin eliminano le segnalazioni degli altri'); return true; },
+  async deleteReport(_t, id) { const { data } = await ok(sb.from('segnalazioni').delete().eq('id', id).select('id')); if (!data.length) throw new Error('Solo gli Admin eliminano le segnalazioni degli altri'); for (const k in RIGHE) delete RIGHE[k]; return true; },
   async staffUpdateReport(_t, id, f) {
     const { data } = await ok(sb.from('segnalazioni').update({ targa: normPlate(f.targa || '') || null, luogo: f.luogo || null, nota: f.nota || null }).eq('id', id).select('id'));
     return { modifiche: data.length };
@@ -124,10 +128,15 @@ Object.assign(window.API, {
   },
   async getAlerts() { return computeAlerts(await righe(120), Date.now()); },
   async mapPoints(_t, giorni) {
-    const tutte = await righe(Number(giorni) || 30);
-    const pts = tutte.filter(r => r.lat != null && r.lng != null)
-      .map(r => ({ lat: Number(r.lat), lng: Number(r.lng), targa: r.targa || '', ind: r.ind || '', t: r.t }));
-    return { punti: pts, totale: tutte.length };
+    const da = new Date(Date.now() - (Number(giorni) || 30) * 864e5).toISOString(), pts = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await ok(sb.from('segnalazioni').select('id,lat,lng,targa,luogo,data_foto,ricevuta,autore_email')
+        .gt('ricevuta', da).not('lat', 'is', null).not('lng', 'is', null).order('ricevuta').range(from, from + 999));
+      data.forEach(r => pts.push({ id: r.id, lat: Number(r.lat), lng: Number(r.lng), targa: r.targa || '', ind: r.luogo || '', t: Date.parse(r.data_foto || r.ricevuta), op: r.autore_email || '' }));
+      if (data.length < 1000) break;
+    }
+    const { count } = await ok(sb.from('segnalazioni').select('id', { count: 'exact' }).gt('ricevuta', da).range(0, 0));
+    return { punti: pts, totale: count || pts.length };
   },
 
   /* ------------------------------------------------ notifiche */

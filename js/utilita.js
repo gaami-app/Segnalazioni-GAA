@@ -271,3 +271,9 @@ function zoomFoto(src) {
   };
   host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
 }
+
+/** Doppia conferma prima di eliminare una segnalazione (pulsanti "Elimina" fuori dallo scorrimento) */
+async function confermaElimina(chi) {
+  if (!(await askConfirm({ title: 'Eliminare la segnalazione?', text: (chi ? chi + ' · ' : '') + 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive (recuperabile per 30 giorni).' }))) return false;
+  return askConfirm({ title: 'Sei sicuro?', text: 'Confermi l\'eliminazione? L\'operazione resta registrata nelle notifiche.', ok: 'Sì, elimina' });
+}

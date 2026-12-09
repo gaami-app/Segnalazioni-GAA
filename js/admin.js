@@ -69,7 +69,9 @@ async function loadBadges() {
 /* ---------------------------------------------------------------- segnalazioni */
 function bindFilters() {
   let t; const go = () => { clearTimeout(t); t = setTimeout(() => { D.page = 0; loadReports(false); }, 250); };
-  ['fQ', 'fOp', 'fMod', 'fDa', 'fA', 'fNoT'].forEach(id => $('#' + id).addEventListener('input', go));
+  try { const so = localStorage.getItem('gaa2.ordina'); if (so) $('#fSort').value = so; } catch (e) { /* niente */ }
+  $('#fSort').addEventListener('change', () => { try { localStorage.setItem('gaa2.ordina', $('#fSort').value); } catch (e) { /* niente */ } });
+  ['fQ', 'fOp', 'fMod', 'fDa', 'fA', 'fNoT', 'fSort'].forEach(id => $('#' + id).addEventListener('input', go));
   $('#more').onclick = () => { D.page++; loadReports(true); };
 }
 async function loadKpis() {
@@ -84,7 +86,7 @@ async function loadReports(append) {
   const box = $('#rows');
   if (!append) box.innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton" style="height:60px;margin:4px 0"></div>').join('');
   try {
-    const r = await T('listReports', { q: $('#fQ').value, operatore: $('#fOp').value, modalita: $('#fMod').value, da: $('#fDa').value, a: $('#fA').value, senzaTarga: $('#fNoT').checked, page: D.page });
+    const r = await T('listReports', { q: $('#fQ').value, operatore: $('#fOp').value, modalita: $('#fMod').value, da: $('#fDa').value, a: $('#fA').value, senzaTarga: $('#fNoT').checked, ordina: $('#fSort').value, page: D.page });
     $('#subRep').textContent = r.totale + (r.totale === 1 ? ' segnalazione' : ' segnalazioni') + ' con questi filtri';
     const canDel = it => D.me && (D.me.ruolo === 'Admin' || it.operatore === D.me.email);
     const html = r.items.map(it => swipeWrap(it.id, `<button class="row" data-plate="${esc(it.targa)}" data-id="${esc(it.id)}">
@@ -171,9 +173,21 @@ function renderVehBox() {
   };
 }
 const fullDate = v => { const d = new Date(v); return isNaN(d) ? String(v || '') : d.toLocaleString('it-IT', { timeZone: 'Europe/Rome', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); };
+const puoEliminare = s => D.me && (D.me.ruolo === 'Admin' || (s.operatore || '').toLowerCase() === (D.me.email || '').toLowerCase());
+async function eliminaDaScheda() {
+  const s = D.plate && D.plate.segnalazioni[D.sel]; if (!s) return;
+  if (!(await confermaElimina('Foto del ' + fmtDate(s.dataFoto || s.ricevuta)))) return;
+  try {
+    await T('deleteReport', s.id); toast('Segnalazione eliminata', 'ok');
+    const resto = D.plate.segnalazioni.filter(x => x.id !== s.id);
+    if (!resto.length) $('#pClose').click(); else openPlate(D.plate.targa, resto[Math.min(D.sel, resto.length - 1)].id);
+    if (!$('#vSegnalazioni').hidden) loadReports && loadReports(); if (MAPDATA && !$('#vMappa').hidden) loadMap();
+  } catch (e) { fail(e); }
+}
 function renderSel() {
   const s = D.plate.segnalazioni[D.sel];
   $('#pRepBox').hidden = !s;
+  $('#eDel').hidden = !s || !puoEliminare(s); $('#eDel').onclick = eliminaDaScheda;
   if (!s) { $('#bigPhoto').innerHTML = '<span class="faint">Nessuna foto registrata nell\'app</span>'; return; }
   const fl = Object.keys(FL).filter(k => s[k]).map(k => FL[k]).concat(s.segnalaOggi ? ['Segnala oggi'] : []).join(', ');
   $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
@@ -418,7 +432,7 @@ function drawPins() {
   LLAYER = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, spiderfyOnMaxZoom: true,
     iconCreateFunction: c => { const n = c.getChildCount(), d = n < 10 ? 34 : n < 100 ? 42 : 52; return L.divIcon({ html: `<div class="clu" style="width:${d}px;height:${d}px">${n}</div>`, className: '', iconSize: [d, d] }); } });
   const icon = L.divIcon({ html: '<div class="pin"></div>', className: '', iconSize: [14, 14] });
-  const riga = p => `<div class="r">${p.targa ? plateHtml(p.targa, 20) : '<b>Senza targa</b>'}<small>${esc(p.t ? fmtDate(new Date(p.t).toISOString()) : '')}${p.ind ? ' · ' + esc(p.ind) : ''}</small>${p.targa ? `<button data-open="${esc(p.targa)}">Apri scheda</button>` : ''}</div>`;
+  const riga = p => `<div class="r">${p.targa ? plateHtml(p.targa, 20) : '<b>Senza targa</b>'}<small>${esc(p.t ? fmtDate(new Date(p.t).toISOString()) : '')}${p.ind ? ' · ' + esc(p.ind) : ''}</small><div style="display:flex;gap:6px">${p.targa ? `<button data-open="${esc(p.targa)}">Apri scheda</button>` : ''}${puoEliminare({ operatore: p.op }) ? `<button class="del" data-delp="${esc(p.id)}">Elimina</button>` : ''}</div></div>`;
   pts.forEach(p => L.marker([p.lat, p.lng], { icon }).bindPopup(`<div class="pp">${riga(p)}</div>`).addTo(LLAYER));
   LLAYER.on('clusterclick', e => { if (LMAP.getZoom() >= 17) { const ms = e.layer.getAllChildMarkers(); L.popup().setLatLng(e.latlng).setContent(`<div class="pp">${ms.slice(0, 50).map(m => m.getPopup().getContent().replace(/^<div class="pp">|<\/div>$/g, '')).join('')}</div>`).openOn(LMAP); } });
   LMAP.addLayer(LLAYER);
@@ -427,6 +441,12 @@ function drawPins() {
   $('#mSub').textContent = `${pts.length} segnalazioni sulla mappa` + (senza > 0 ? ` · ${senza} senza posizione GPS non compaiono` : '') + ' · avvicina per vedere i singoli punti';
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.leaflet-popup [data-open]'); if (b) { LMAP.closePopup(); openPlate(b.dataset.open); } });
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('.leaflet-popup [data-delp]'); if (!b) return;
+  LMAP.closePopup();
+  if (!(await confermaElimina())) return;
+  try { await T('deleteReport', b.dataset.delp); toast('Segnalazione eliminata', 'ok'); MAPDATA.punti = MAPDATA.punti.filter(p => p.id !== b.dataset.delp); MAPDATA.totale--; drawPins(); } catch (err) { fail(err); }
+});
 $('#mDays') && $('#mDays').addEventListener('change', loadMap);
 { let tm; $('#mPlate') && $('#mPlate').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(drawPins, 250); }); }
 
