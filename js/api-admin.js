@@ -162,13 +162,26 @@ Object.assign(window.API, {
   },
   /** Password provvisoria (la imposta il ponte con la chiave segreta); al primo accesso il socio ne sceglie una sua */
   async adminResetPassword(_t, email) { return ponte('password_provvisoria', { email }); },
-  async broadcast(_t, titolo, testo) {
+  async broadcast(_t, titolo, testo, minuti, a) {
     if (!String(titolo || '').trim()) throw new Error('Scrivi un titolo');
-    await ok(sb.from('messaggi').insert({ titolo: String(titolo).trim(), testo: String(testo || '').trim() || null })); return true;
+    const min = Number(minuti) || 0, row = { titolo: String(titolo).trim(), testo: String(testo || '').trim() || null,
+      scade: min ? new Date(Date.now() + min * 60000).toISOString() : null };
+    if (a) row.destinatario = a;
+    await ok(sb.from('messaggi').insert(row)); return true;
   },
   async listBroadcasts() {
-    const { data } = await ok(sb.from('messaggi').select('*').order('creato', { ascending: false }).limit(20));
-    return data.map(m => ({ data: m.creato, titolo: m.titolo, testo: m.testo || '' }));
+    const [{ data }, ut] = await Promise.all([ok(sb.from('messaggi').select('*').order('creato', { ascending: false }).limit(40)),
+      ok(sb.from('profili').select('id,nome,email'))]);
+    const nomi = {}; ut.data.forEach(u => (nomi[u.id] = u.nome || u.email));
+    return data.map(m => ({ id: m.id, data: m.creato, titolo: m.titolo, testo: m.testo || '', scade: m.scade || null, a: m.destinatario ? nomi[m.destinatario] || 'utente eliminato' : '' }));
+  },
+  async messageTargets() {
+    const { data } = await ok(sb.from('profili').select('id,nome,email,stato').eq('stato', 'Autorizzato').order('nome'));
+    return data.map(u => ({ id: u.id, nome: u.nome || u.email, email: u.email }));
+  },
+  async deleteBroadcast(_t, id) {
+    const { data } = await ok(sb.from('messaggi').delete().eq('id', id).select('id'));
+    if (!data.length) throw new Error('Messaggio non trovato'); return true;
   },
 
   /* ------------------------------------------------ archivio e lavori del ponte */

@@ -458,7 +458,7 @@ async function loadNotif() {
 
 /* ---------------------------------------------------------------- utenti (Admin) */
 function bindUsers() {
-  $('#bSend').onclick = async () => { try { await T('broadcast', $('#bTitle').value, $('#bText').value); toast('Messaggio inviato a tutti', 'ok'); $('#bTitle').value = $('#bText').value = ''; loadBroadcasts(); } catch (e) { fail(e); } };
+  $('#bSend').onclick = async () => { try { const a = $('#bTo').value; await T('broadcast', $('#bTitle').value, $('#bText').value, $('#bDur').value, a); toast(a ? 'Messaggio inviato a ' + $('#bTo').selectedOptions[0].textContent : 'Messaggio inviato a tutti', 'ok'); $('#bTitle').value = $('#bText').value = ''; loadBroadcasts(); } catch (e) { fail(e); } };
 }
 async function loadUsers() {
   try {
@@ -490,7 +490,21 @@ async function loadUsers() {
   } catch (e) { fail(e); }
 }
 async function upd(email, ch) { try { await T('updateUser', email, ch); toast('Utente aggiornato', 'ok'); loadUsers(); } catch (e) { fail(e); } }
-async function loadBroadcasts() { const l = await T('listBroadcasts').catch(() => []); $('#bList').innerHTML = l.map(b => `<div>${esc(fmtDate(b.data))} · <b>${esc(b.titolo)}</b> — ${esc(b.testo)}</div>`).join(''); }
+async function loadBroadcasts() {
+  T('messageTargets').then(us => { const sel = $('#bTo'), cur = sel.value;
+    sel.innerHTML = '<option value="">Tutti</option>' + us.map(u => `<option value="${esc(u.id)}">${esc(u.nome)}</option>`).join(''); sel.value = cur; }).catch(() => {});
+  const l = await T('listBroadcasts').catch(() => []), now = Date.now();
+  $('#bList').innerHTML = l.map(b => {
+    const scad = b.scade && new Date(b.scade).getTime() <= now;
+    const st = !b.scade ? '<span class="st on">Sempre visibile</span>' : scad ? '<span class="st off">Scaduto</span>' : `<span class="st on">Visibile fino a ${esc(fmtDate(b.scade))}</span>`;
+    return `<div class="bmsg"><div class="tx"><b>${esc(b.titolo)}</b>${b.testo ? ' — ' + esc(b.testo) : ''}<div class="faint" style="font-size:12px;margin-top:2px">${b.a ? 'Solo a <b>' + esc(b.a) + '</b>' : 'A tutti'} · inviato ${esc(fmtDate(b.data))}</div></div>
+      ${st}<button class="btn btn-ghost btn-sm" data-delmsg="${esc(String(b.id))}">Elimina</button></div>`;
+  }).join('') || '<div class="faint">Nessun messaggio inviato</div>';
+  $$('[data-delmsg]').forEach(x => x.onclick = async () => {
+    if (!confirm('Eliminare questo messaggio? Sparisce subito dall\'app di tutti.')) return;
+    try { await T('deleteBroadcast', x.dataset.delmsg); toast('Messaggio eliminato', 'ok'); loadBroadcasts(); } catch (e) { fail(e); }
+  });
+}
 
 /* ---------------------------------------------------------------- archivio e indice (Admin) */
 function bindArchive() {

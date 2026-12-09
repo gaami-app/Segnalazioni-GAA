@@ -110,6 +110,16 @@
 .leaflet-popup-content .pp button{align-self:flex-start;margin-top:2px;padding:6px 10px;border-radius:9px;background:#f6a723;color:#1d1203;font-weight:650;font-size:12.5px}
 .leaflet-container a.leaflet-popup-close-button{color:#8b95a8}
 
+.bform{display:grid;grid-template-columns:170px 1fr 2fr 150px auto;gap:10px;align-items:end}
+.bform select{background:none;border:0;outline:0;color:var(--ink);font-size:15px;width:100%}
+.bform select option{background:var(--thumb)}
+.bmsg{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(var(--fg),.07)}
+.bmsg:first-child{border-top:0}
+.bmsg .tx{flex:1;min-width:0}.bmsg .tx b{color:var(--ink)}
+.bmsg .st{font-size:12px;font-weight:650;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.bmsg .st.on{background:rgba(52,211,153,.14);color:var(--ok)}.bmsg .st.off{background:rgba(var(--fg),.08);color:var(--ink3)}
+@media (max-width:760px){.bform{grid-template-columns:1fr}.bmsg{flex-wrap:wrap}}
+
 /* membri */
 .mtable{width:100%;border-collapse:collapse;font-size:14px}
 .mtable th{text-align:left;font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-weight:650;padding:6px 10px}
@@ -307,10 +317,15 @@
       <div class="head"><h1>Utenti<small>Ruoli: Admin senza limite di dispositivi, Supervisor 2, Operator 1</small></h1></div>
       <div class="card glass" id="pendCard"><h3>Registrazioni da approvare</h3><div id="pendList"></div></div>
       <div class="card glass" style="margin-top:14px"><h3>Tutti gli utenti</h3><div style="overflow:auto"><table class="mtable" id="uTable"></table></div></div>
-      <div class="card glass" style="margin-top:14px"><h3>Messaggio a tutti<small>compare negli avvisi dell'app</small></h3>
-        <div style="display:grid;grid-template-columns:1fr 2fr auto;gap:10px;align-items:end">
+      <div class="card glass" style="margin-top:14px"><h3>Messaggi<small>arrivano subito negli avvisi dell'app, a tutti o a una persona</small></h3>
+        <div class="bform">
+          <label class="field"><small>A chi</small><select id="bTo"><option value="">Tutti</option></select></label>
           <label class="field"><small>Titolo</small><input id="bTitle" maxlength="80" placeholder="Es. Occhio a Linate"></label>
           <label class="field"><small>Messaggio</small><input id="bText" maxlength="500"></label>
+          <label class="field"><small>Resta visibile</small><select id="bDur">
+            <option value="0">Sempre</option><option value="10">10 minuti</option><option value="30">30 minuti</option><option value="60">1 ora</option>
+            <option value="180">3 ore</option><option value="720">12 ore</option><option value="1440" selected>1 giorno</option><option value="4320">3 giorni</option>
+            <option value="10080">7 giorni</option><option value="43200">30 giorni</option></select></label>
           <button class="btn btn-primary" id="bSend">Invia</button></div>
         <div class="hist" id="bList" style="margin-top:12px"></div></div>
     </section>

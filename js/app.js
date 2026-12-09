@@ -109,8 +109,9 @@ function enterApp() {
     if (m.devePwd) openMenu(true);
   }).catch(sessionError);
   if (started) return; started = true;
-  startGps(); loadComuni(); refreshQueuePill(); processQueue(); loadNotifications();
-  setInterval(loadNotifications, 120000);
+  startGps(); loadComuni(); refreshQueuePill(); processQueue(); loadNotifications(); ascoltaMessaggi();
+  setInterval(loadNotifications, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) loadNotifications(); });
   setInterval(processQueue, 30000);
 }
 
@@ -130,6 +131,7 @@ function bindMain() {
 }
 
 function openTab(name) {
+  S.tab = name;
   $$('.tab').forEach(t => t.dataset.tab === name ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'));
   ['Scatta', 'Invii', 'Classifica', 'Avvisi'].forEach(n => ($('#tab' + n).hidden = n !== name));
   window.scrollTo(0, 0);
@@ -454,14 +456,30 @@ async function loadRank() {
       : '<div class="empty"><b>Ancora nessuna segnalazione</b>La classifica comparirà con i primi invii.</div>';
   } catch (e) { if (!sessionError(e)) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
-async function loadNotifications() {
+async function loadNotifications(nuovo) {
   if (!S.token) return;
-  try { S.notif = await run('myNotifications', S.token); renderNotifications(false); } catch (e) { sessionError(e); }
+  try {
+    const prima = new Set((S.notif || []).map(n => n.id));
+    S.notif = await run('myNotifications', S.token);
+    const aperta = S.tab === 'Avvisi' && !document.hidden;
+    renderNotifications(aperta);
+    const arrivati = S.notif.filter(n => !prima.has(n.id));
+    if (nuovo && arrivati.length) {
+      const m = arrivati[0];
+      toast((m.personale ? 'Messaggio per te: ' : 'Nuovo avviso: ') + m.titolo, 'ok');
+      if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    }
+  } catch (e) { sessionError(e); }
+}
+let stopMessaggi = null;
+function ascoltaMessaggi() {
+  if (stopMessaggi || !API.ascoltaMessaggi) return;
+  stopMessaggi = API.ascoltaMessaggi(ev => loadNotifications(ev === 'INSERT'));
 }
 function renderNotifications(markSeen) {
   const list = S.notif || [], unseen = list.filter(n => n.data > S.lastSeen).length;
   $('#notifBadge').hidden = !unseen || markSeen; $('#notifBadge').textContent = unseen;
-  $('#notifList').innerHTML = list.length ? list.map(n => `<div class="notif glass${n.data > S.lastSeen ? ' new' : ''}"><b>${esc(n.titolo)}</b><div>${esc(n.testo)}</div><div class="d">${esc(fmtDate(n.data))}</div></div>`).join('')
+  $('#notifList').innerHTML = list.length ? list.map(n => `<div class="notif glass${n.data > S.lastSeen ? ' new' : ''}">${n.personale ? '<span class="tag imp" style="margin-bottom:4px;display:inline-block">Solo per te</span><br>' : ''}<b>${esc(n.titolo)}</b><div>${esc(n.testo)}</div><div class="d">${esc(fmtDate(n.data))}</div></div>`).join('')
     : '<div class="empty"><b>Nessun avviso</b>Qui trovi i messaggi del sindacato.</div>';
   if (markSeen && list.length) { S.lastSeen = list[0].data; store('lastSeen', S.lastSeen); }
 }

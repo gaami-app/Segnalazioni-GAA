@@ -202,9 +202,19 @@ window.API = {
     return true;
   },
   async myLeaderboard() { const { data } = await ok(sb.rpc('classifica')); return data || []; },
+  /** Avvisa subito quando un messaggio arriva o viene tolto (tempo reale di Supabase) */
+  ascoltaMessaggi(cb) {
+    try {
+      const ch = sb.channel('messaggi-' + Math.random().toString(36).slice(2))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messaggi' }, p => cb(p.eventType))
+        .subscribe();
+      return () => sb.removeChannel(ch);
+    } catch (e) { return () => {}; }
+  },
   async myNotifications() {
-    const { data } = await ok(sb.from('messaggi').select('id,creato,titolo,testo').order('creato', { ascending: false }).limit(30));
-    return data.map(m => ({ id: String(m.id), data: m.creato, titolo: m.titolo, testo: m.testo || '' }));
+    const { data } = await ok(sb.from('messaggi').select('id,creato,titolo,testo,scade,destinatario').order('creato', { ascending: false }).limit(30));
+    const now = Date.now();   // i messaggi scaduti spariscono anche se l'app è rimasta aperta
+    return data.filter(m => !m.scade || new Date(m.scade).getTime() > now).map(m => ({ id: String(m.id), data: m.creato, titolo: m.titolo, testo: m.testo || '', personale: !!m.destinatario }));
   }
 };
 
