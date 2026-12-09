@@ -100,6 +100,16 @@ body{min-height:100dvh;overscroll-behavior:none}
 .sheet-body{overflow:auto;padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
 .preview{position:relative;border-radius:20px;overflow:hidden;background:#000;max-height:240px}
 .preview img{width:100%;max-height:240px;object-fit:cover;display:block}
+.multi{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.mph{flex:none;width:156px;border-radius:18px;background:rgba(var(--fg),.06);border:1px solid rgba(var(--fg),.08);padding:6px;position:relative;scroll-snap-align:start}
+.mph img{width:100%;height:104px;object-fit:cover;border-radius:13px;display:block;background:#000}
+.mph .n{position:absolute;left:12px;top:12px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
+.mph .x{position:absolute;right:10px;top:10px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
+.mph .x:active{transform:scale(.92)}
+.mph .seg3{margin-top:6px;padding:3px;gap:2px;border-radius:11px}
+.mph .seg3 button{height:32px;font-size:11px;border-radius:8px;padding:0 2px}
+.addrow{display:flex;gap:8px;flex-wrap:wrap}
+.addrow .btn{flex:1;min-width:140px}
 .plate-edit{display:flex;align-items:center;gap:12px}
 .plate-input{display:flex;align-items:stretch;height:56px;background:#fbfbf7;border-radius:8px;overflow:hidden;box-shadow:0 0 0 2px #1b1b1b inset;flex:1;max-width:280px}
 .plate-input .eu{width:26px;background:#1747b8;color:#fff;font:700 13px sans-serif;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px}
@@ -182,7 +192,7 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
     <div class="shoot" style="margin-top:4px">
       <button class="big primary glass" id="btnUpload">
         <span class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1d1203" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg></span>
-        <div><b>Carica foto timbrata</b><span>Dalla galleria, per esempio da Timestamp Camera. Leggo data e luogo dal timbro.</span></div>
+        <div><b>Carica foto timbrata</b><span>Dalla galleria, anche più foto della stessa auto insieme. Leggo data e luogo dal timbro.</span></div>
       </button>
       <button class="big secondary glass" id="btnCamera">
         <span class="ic" style="color:var(--amb2)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
@@ -197,7 +207,8 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
       <div style="min-width:0;flex:1"><b id="gpsTitle" style="display:block;font-size:15px">Posizione</b>
         <span id="gpsSub" class="muted" style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Serve solo per "Scatta con l'app"</span></div>
     </div>
-    <input type="file" id="inUpload" accept="image/*" hidden>
+    <input type="file" id="inUpload" accept="image/*" multiple hidden>
+    <input type="file" id="inMore" accept="image/*" multiple hidden>
     <input type="file" id="inCamera" accept="image/*" capture="environment" hidden>
   </section>
 
@@ -234,6 +245,8 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
     <div class="sheet-body">
       <div class="preview" id="fPreview"><img id="fImg" alt="Foto"></div>
       <div class="seg3 no-drag" id="fTipo" role="group" aria-label="Tipo di foto"><button data-t="VETTURA" aria-pressed="true">Vettura</button><button data-t="TARGA" aria-pressed="false">Targa</button><button data-t="SCUDETTO" aria-pressed="false">Scudetto</button></div>
+      <div class="multi no-drag" id="fMulti" hidden></div>
+      <div class="addrow" id="fAddRow"><button class="btn btn-ghost btn-sm" id="fAddCam" type="button">+ Scatta un'altra</button><button class="btn btn-ghost btn-sm" id="fAddGal" type="button">+ Dalla galleria</button></div>
       <div class="lbl">Targa · controlla prima di inviare</div>
       <div class="plate-edit"><div class="plate-input"><span class="eu">I</span><input id="fTarga" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB123CD"></div></div>
       <div class="ocr-hint" id="fOcr"></div>

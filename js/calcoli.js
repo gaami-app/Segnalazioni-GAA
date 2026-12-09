@@ -82,7 +82,7 @@ function computeStats(rows, giorni, names, indice, now) {
     giorni: n, totale: rows.length, targhe: Object.keys(targhe).length, ricorrenti: Object.keys(targhe).filter(t => targhe[t] > 3).length,
     indice: indice.totale, incomplete: indice.incomplete,
     perGiorno: days, orari: heat, comuni: Object.keys(gruppi).map(g => ({ nome: g, n: gruppi[g] })),
-    topTarghe: top(targhe, 8), membri: top(membri, 8),
+    topTarghe: top(targhe, 500), membri: top(membri, 8),
     spunte: Object.keys(FLAG_LABELS).map(k => ({ nome: FLAG_LABELS[k], n: flagCount[k] || 0 })),
     senzaTarga: rows.filter(r => !r.targa).length
   };

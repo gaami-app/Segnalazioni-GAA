@@ -118,8 +118,12 @@ function bindMain() {
   $$('.tab').forEach(t => t.onclick = () => openTab(t.dataset.tab));
   $('#btnUpload').onclick = () => $('#inUpload').click();
   $('#btnCamera').onclick = () => $('#inCamera').click();
-  $('#inUpload').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openNew(f, 'Foto caricata'); };
-  $('#inCamera').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openNew(f, 'Fotocamera app'); };
+  $('#inUpload').onchange = e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) openNew(fs[0], 'Foto caricata', fs.slice(1)); };
+  $('#inCamera').onchange = e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (S.addingCam && S.current) { S.addingCam = false; addPhotos([f], 'Fotocamera app'); } else openNew(f, 'Fotocamera app');
+  };
+  $('#inMore').onchange = e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length && S.current) addPhotos(fs, 'Foto caricata'); };
   $('#queuePill').onclick = () => openTab('Invii');
   $('#inviiMore').onclick = () => { S.page++; loadInvii(true); };
   window.addEventListener('online', processQueue);
@@ -180,6 +184,8 @@ function bindForm() {
   $$('#fFlags .chip').forEach(c => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
   $$('#fTipo button').forEach(b => b.onclick = () => setTipo(b.dataset.t));
   $('#fCancel').onclick = () => formSheet.close();
+  $('#fAddCam').onclick = () => { S.addingCam = true; $('#inCamera').click(); };
+  $('#fAddGal').onclick = () => $('#inMore').click();
   $('#fSend').onclick = submitForm;
   let tm;
   $('#fTarga').addEventListener('input', e => {
@@ -188,7 +194,43 @@ function bindForm() {
   });
   ['vAut', 'vComune', 'vModello', 'vColore', 'vTitolare'].forEach(id => $('#' + id).addEventListener('input', renderVehicle));
 }
-function setTipo(t) { S.tipo = t; $$('#fTipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); }
+function setTipo(t) { S.tipo = t; if (S.current && S.current.photos) S.current.photos[0].tipo = t; $$('#fTipo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === t)); }
+
+/* ---------------------------------------------------------------- più foto della stessa auto */
+/** Data e posizione di una foto aggiunta: dalla fotocamera dell'app quelle di adesso, dalla galleria quelle salvate nel file */
+async function photoInfo(file, modalita) {
+  if (modalita === 'Fotocamera app') { const pos = freshGps(); return { when: new Date(), pos }; }
+  try {
+    const ex = window.exifr ? await exifr.parse(file, { gps: true, pick: ['DateTimeOriginal', 'latitude', 'longitude'] }) : null;
+    return { when: ex && ex.DateTimeOriginal instanceof Date ? ex.DateTimeOriginal : null, pos: ex && typeof ex.latitude === 'number' ? { lat: ex.latitude, lng: ex.longitude, acc: 0 } : null };
+  } catch (e) { return { when: null, pos: null }; }
+}
+async function addPhotos(files, modalita) {
+  const cur = S.current; if (!cur) return;
+  for (const f of files) {
+    if (cur.photos.length >= 10) { toast('Al massimo 10 foto per volta', 'err'); break; }
+    const info = await photoInfo(f, modalita);
+    if (S.current !== cur) return;
+    cur.photos.push({ file: f, modalita, when: info.when, pos: info.pos, tipo: 'VETTURA', url: URL.createObjectURL(f) });
+  }
+  renderPhotos();
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+function renderPhotos() {
+  const cur = S.current; if (!cur) return;
+  const ph = cur.photos, many = ph.length > 1;
+  $('#fPreview').hidden = many; $('#fTipo').hidden = many; $('#fMulti').hidden = !many;
+  $('#fAddRow').hidden = !!S.editing;
+  $('#fTitle').textContent = many ? ph.length + ' foto della stessa auto' : (cur.modalita === 'Fotocamera app' ? 'Nuova segnalazione' : 'Foto caricata');
+  $('#fSend').textContent = many ? 'Invia ' + ph.length + ' foto' : 'Invia segnalazione';
+  if (!many) { setTipo(ph[0].tipo); return; }
+  const lab = { VETTURA: 'Vettura', TARGA: 'Targa', SCUDETTO: 'Scudetto' };
+  $('#fMulti').innerHTML = ph.map((p, i) => `<div class="mph" data-i="${i}"><img src="${p.url}" alt="Foto ${i + 1}"><span class="n">${i + 1}</span>
+    <button class="x" type="button" data-del="${i}" aria-label="Togli la foto ${i + 1}">×</button>
+    <div class="seg3" role="group" aria-label="Tipo della foto ${i + 1}">${Object.keys(lab).map(t => `<button type="button" data-i="${i}" data-t="${t}" aria-pressed="${p.tipo === t}">${lab[t]}</button>`).join('')}</div></div>`).join('');
+  $$('#fMulti .seg3 button').forEach(b => b.onclick = () => { ph[+b.dataset.i].tipo = b.dataset.t; $$(`#fMulti .seg3 button[data-i="${b.dataset.i}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); });
+  $$('#fMulti [data-del]').forEach(b => b.onclick = () => { const i = +b.dataset.del; URL.revokeObjectURL(ph[i].url); ph.splice(i, 1); renderPhotos(); });
+}
 function setFlags(o) { $$('#fFlags .chip').forEach(c => c.setAttribute('aria-pressed', o && o[c.dataset.flag] ? 'true' : 'false')); }
 function getFlags() { const o = {}; $$('#fFlags .chip').forEach(c => (o[c.dataset.flag] = c.getAttribute('aria-pressed') === 'true')); return o; }
 const VFIELDS = { autorizzazione: 'vAut', comune: 'vComune', modello: 'vModello', colore: 'vColore', titolare: 'vTitolare' };
@@ -215,7 +257,7 @@ function renderVehicle() {
     ${diffs.length ? `<div class="diff" style="margin-top:6px">Attenzione: ${diffs.map(k => `${VLABEL[k]} diverso (Indice "${esc(v[k])}", tu "${esc(mine[k])}")`).join('; ')}. Verrà segnalato all'amministratore.</div>` : ''}`;
 }
 
-async function openNew(file, modalita) {
+async function openNew(file, modalita, altre) {
   S.editing = null; S.veh = null;
   const camera = modalita === 'Fotocamera app';
   let when = camera ? new Date() : null, pos = camera ? freshGps() : null;
@@ -227,7 +269,7 @@ async function openNew(file, modalita) {
       if (ex && typeof ex.latitude === 'number') pos = { lat: ex.latitude, lng: ex.longitude, acc: 0 };
     } catch (e) { /* foto senza dati interni */ }
   }
-  S.current = { file, modalita, pos };
+  S.current = { file, modalita, pos, photos: [{ file, modalita, when, pos, tipo: 'VETTURA', url: URL.createObjectURL(file), primo: true }] };
   $('#fTitle').textContent = camera ? 'Nuova segnalazione' : 'Foto caricata';
   $('#fPreview').hidden = false; $('#fImg').src = URL.createObjectURL(file);
   ['fTarga', 'fNota', 'vAut', 'vComune', 'vModello', 'vColore', 'vTitolare'].forEach(id => ($('#' + id).value = ''));
@@ -236,7 +278,9 @@ async function openNew(file, modalita) {
   $('#fSend').textContent = 'Invia segnalazione'; $('#fHash').hidden = true; $('#fTarga').disabled = false;
   $('#fOcr').hidden = camera;
   $('#fOcr').innerHTML = '<span class="spinner" style="width:14px;height:14px"></span> Leggo data e luogo dal timbro…';
+  renderPhotos();
   formSheet.open();
+  if (altre && altre.length) addPhotos(altre, modalita);
   if (pos && !luogo) run('reverseGeocode', S.token, pos.lat, pos.lng).then(a => { if (S.current && S.current.file === file && !$('#fLuogo').value) $('#fLuogo').value = a || ''; }).catch(() => {});
   if (camera) return;                    // con la fotocamera dell'app data e luogo sono già quelli veri
   const r = await readPhoto(file);
@@ -265,29 +309,39 @@ async function submitForm() {
   }
   const cur = S.current; if (!cur) return;
   if (!targa && !confirm('Inviare senza targa? Potrai completarla dopo da "I miei invii".')) return;
-  const luogo = $('#fLuogo').value.trim();
+  const luogo = $('#fLuogo').value.trim(), nota = $('#fNota').value.trim(), veicolo = vehInput();
+  const photos = cur.photos && cur.photos.length ? cur.photos : [{ file: cur.file, modalita: cur.modalita, pos: cur.pos, tipo: S.tipo, primo: true }];
+  if (photos.length === 1) photos[0].tipo = S.tipo;
+  const big = photos.find(p => p.file.size > 15 * 1048576);
+  if (big) return toast('Foto ' + (photos.indexOf(big) + 1) + ' troppo grande (max 15 MB)', 'err');
   busy(b, true);
   try {
-    const file = cur.file;
-    if (file.size > 15 * 1048576) throw new Error('Foto troppo grande (max 15 MB)');
-    const original = await readAsDataURL(file);
-    const mime = original.slice(5, original.indexOf(';')) || 'image/jpeg';
-    let annotata = null;
-    if (cur.modalita === 'Fotocamera app') {
-      const when = (dataFoto || new Date()).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      annotata = await stampImage(file, [when, luogo, cur.pos ? `${cur.pos.lat.toFixed(5)} N  ${cur.pos.lng.toFixed(5)} E  ±${Math.round(cur.pos.acc || 0)} m` : 'Posizione GPS non disponibile']);
+    const t0 = Date.now();
+    for (let i = 0; i < photos.length; i++) {
+      const p = photos[i], file = p.file, pos = p.pos || cur.pos;
+      // la prima foto usa la data del modulo; le altre la propria, se ce l'hanno
+      const quando = p.primo ? dataFoto : (p.when || dataFoto);
+      const original = await readAsDataURL(file);
+      const mime = original.slice(5, original.indexOf(';')) || 'image/jpeg';
+      let annotata = null;
+      if (p.modalita === 'Fotocamera app') {
+        const when = (quando || new Date()).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        annotata = await stampImage(file, [when, luogo, pos ? `${pos.lat.toFixed(5)} N  ${pos.lng.toFixed(5)} E  ±${Math.round(pos.acc || 0)} m` : 'Posizione GPS non disponibile']);
+      }
+      const id = uid();
+      await qAdd({ clientId: id, createdAt: t0 + i, thumb: await smallThumb(file), error: '', payload: {
+        clientId: id, targa, tipoFoto: p.tipo || 'VETTURA', modalita: p.modalita, dataFoto: quando ? quando.toISOString() : '', luogo,
+        lat: pos ? pos.lat : '', lng: pos ? pos.lng : '', nota, flags, veicolo: i === 0 ? veicolo : {},
+        originale: { data: original.split(',')[1], mime }, annotata } });
     }
-    const id = uid();
-    await qAdd({ clientId: id, createdAt: Date.now(), thumb: await smallThumb(file), error: '', payload: {
-      clientId: id, targa, tipoFoto: S.tipo, modalita: cur.modalita, dataFoto: dataFoto ? dataFoto.toISOString() : '', luogo,
-      lat: cur.pos ? cur.pos.lat : '', lng: cur.pos ? cur.pos.lng : '', nota: $('#fNota').value.trim(), flags, veicolo: vehInput(),
-      originale: { data: original.split(',')[1], mime }, annotata } });
+    photos.forEach(p => p.url && URL.revokeObjectURL(p.url));
     formSheet.close();
     if (navigator.vibrate) navigator.vibrate(30);
-    toast(navigator.onLine ? 'Segnalazione in invio' : 'Senza rete: la invio appena torna il segnale', 'ok');
+    const n = photos.length;
+    toast(navigator.onLine ? (n > 1 ? n + ' foto in invio' : 'Segnalazione in invio') : 'Senza rete: le invio appena torna il segnale', 'ok');
     refreshQueuePill(); processQueue();
   } catch (e) { toast(e.message, 'err'); }
-  finally { busy(b, false, 'Invia segnalazione'); }
+  finally { busy(b, false); }
 }
 
 /* ---------------------------------------------------------------- coda (funziona anche senza rete) */
@@ -377,7 +431,7 @@ function openEdit(it) {
   if (!it) return;
   S.editing = it; S.current = null; S.veh = null;
   $('#fTitle').textContent = it.targa ? 'Modifica segnalazione' : 'Completa la segnalazione';
-  $('#fPreview').hidden = !it.thumb; $('#fImg').src = it.thumb || '';
+  $('#fPreview').hidden = !it.thumb; $('#fImg').src = it.thumb || ''; $('#fMulti').hidden = true; $('#fAddRow').hidden = true; $('#fTipo').hidden = false;
   $('#fTarga').value = it.targa; $('#fLuogo').value = it.luogo; $('#fNota').value = it.nota;
   $('#fData').value = toLocalInput(it.dataFoto ? new Date(it.dataFoto.replace(' ', 'T')) : null); $('#fData').disabled = true;
   setFlags(it); setTipo(it.tipoFoto || 'VETTURA');

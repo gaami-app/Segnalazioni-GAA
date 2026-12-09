@@ -382,13 +382,52 @@ async function loadAnalisi() {
     $('#perDaySub').textContent = `${s.totale} in ${s.giorni} giorni · media ${(s.totale / s.giorni).toFixed(1)} al giorno`;
     chartDays($('#chDays'), s.perGiorno); chartHeat($('#chHeat'), s.orari);
     chartHBars($('#chPlates'), s.topTarghe, { plate: true, onClick: t => openPlate(t) });
+    $('#nPlates').textContent = s.topTarghe.length > 8 ? s.topTarghe.length + ' targhe · scorri per vederle tutte' : '';
     chartDonut($('#chDonut'), s.comuni); chartHBars($('#chMembers'), s.membri);
     chartHBars($('#chFlags'), s.spunte.filter(x => x.n));
   } catch (e) { fail(e); }
 }
 $('#aDays') && $('#aDays').addEventListener('change', loadAnalisi);
-async function loadMap() { try { drawMap($('#map'), await T('mapPoints', $('#mDays').value)); } catch (e) { fail(e); } }
+/* ---------------------------------------------------------------- mappa vera (OpenStreetMap + Leaflet) */
+let LMAP = null, LLAYER = null, MAPDATA = null;
+function loadScript(src) { return new Promise((res, rej) => { if (document.querySelector(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Mappa non raggiungibile: controlla la rete')); document.head.appendChild(s); }); }
+async function mapLib() {
+  if (window.L && L.markerClusterGroup) return;
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js');
+  await loadScript('https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js');
+}
+async function loadMap() {
+  try {
+    await mapLib();
+    if (!LMAP) {
+      LMAP = L.map('map', { zoomControl: true, attributionControl: true, tap: true }).setView([45.4642, 9.19], 11);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd',
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>' }).addTo(LMAP);
+    }
+    setTimeout(() => LMAP.invalidateSize(), 50);
+    MAPDATA = await T('mapPoints', $('#mDays').value);
+    drawPins();
+  } catch (e) { fail(e); }
+}
+function drawPins() {
+  if (!LMAP || !MAPDATA) return;
+  const q = normPlate($('#mPlate').value || '');
+  const pts = MAPDATA.punti.filter(p => !q || (p.targa || '').includes(q));
+  if (LLAYER) LMAP.removeLayer(LLAYER);
+  LLAYER = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, spiderfyOnMaxZoom: true,
+    iconCreateFunction: c => { const n = c.getChildCount(), d = n < 10 ? 34 : n < 100 ? 42 : 52; return L.divIcon({ html: `<div class="clu" style="width:${d}px;height:${d}px">${n}</div>`, className: '', iconSize: [d, d] }); } });
+  const icon = L.divIcon({ html: '<div class="pin"></div>', className: '', iconSize: [14, 14] });
+  const riga = p => `<div class="r">${p.targa ? plateHtml(p.targa, 20) : '<b>Senza targa</b>'}<small>${esc(p.t ? fmtDate(new Date(p.t).toISOString()) : '')}${p.ind ? ' · ' + esc(p.ind) : ''}</small>${p.targa ? `<button data-open="${esc(p.targa)}">Apri scheda</button>` : ''}</div>`;
+  pts.forEach(p => L.marker([p.lat, p.lng], { icon }).bindPopup(`<div class="pp">${riga(p)}</div>`).addTo(LLAYER));
+  LLAYER.on('clusterclick', e => { if (LMAP.getZoom() >= 17) { const ms = e.layer.getAllChildMarkers(); L.popup().setLatLng(e.latlng).setContent(`<div class="pp">${ms.slice(0, 50).map(m => m.getPopup().getContent().replace(/^<div class="pp">|<\/div>$/g, '')).join('')}</div>`).openOn(LMAP); } });
+  LMAP.addLayer(LLAYER);
+  if (pts.length) LMAP.fitBounds(L.latLngBounds(pts.map(p => [p.lat, p.lng])).pad(0.15), { maxZoom: 15 });
+  const senza = MAPDATA.totale - MAPDATA.punti.length;
+  $('#mSub').textContent = `${pts.length} segnalazioni sulla mappa` + (senza > 0 ? ` · ${senza} senza posizione GPS non compaiono` : '') + ' · avvicina per vedere i singoli punti';
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.leaflet-popup [data-open]'); if (b) { LMAP.closePopup(); openPlate(b.dataset.open); } });
 $('#mDays') && $('#mDays').addEventListener('change', loadMap);
+{ let tm; $('#mPlate') && $('#mPlate').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(drawPins, 250); }); }
 
 /* ---------------------------------------------------------------- notifiche (Admin) */
 function bindNotif() {

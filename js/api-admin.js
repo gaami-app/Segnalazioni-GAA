@@ -124,8 +124,10 @@ Object.assign(window.API, {
   },
   async getAlerts() { return computeAlerts(await righe(120), Date.now()); },
   async mapPoints(_t, giorni) {
-    return (await righe(Number(giorni) || 30)).filter(r => r.lat != null && r.lng != null)
-      .map(r => ({ lat: Number(r.lat), lng: Number(r.lng), targa: r.targa || '', ind: r.ind || '' }));
+    const tutte = await righe(Number(giorni) || 30);
+    const pts = tutte.filter(r => r.lat != null && r.lng != null)
+      .map(r => ({ lat: Number(r.lat), lng: Number(r.lng), targa: r.targa || '', ind: r.ind || '', t: r.t }));
+    return { punti: pts, totale: tutte.length };
   },
 
   /* ------------------------------------------------ notifiche */
