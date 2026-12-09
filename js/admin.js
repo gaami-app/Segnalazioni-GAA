@@ -496,7 +496,7 @@ async function loadUsers() {
       <td><span class="tag ${u.stato === 'Autorizzato' ? 'ok' : 'rep'}">${esc(u.stato)}</span></td><td>${u.invii}</td>
       <td>${u.dispositivi.map(d => `<div style="font-size:12.5px">${esc(d.desc || d.id.slice(0, 14))} <button class="linkbtn" style="padding:0 4px;font-size:12px" data-rmdev="${esc(d.id)}">togli</button></div>`).join('') || '—'}</td>
       <td>${esc(u.ultimoAccesso ? fmtDate(u.ultimoAccesso) : '—')}</td>
-      <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" data-pw>Password provvisoria</button>${u.stato === 'Autorizzato' ? '<button class="btn btn-danger btn-sm" data-block>Blocca</button>' : '<button class="btn btn-ghost btn-sm" data-approve>Riattiva</button>'}</td></tr>`).join('');
+      <td style="text-align:right;white-space:nowrap"><button class="btn btn-ghost btn-sm" data-edit data-nome="${esc(u.nome)}">Modifica</button><button class="btn btn-ghost btn-sm" data-pw>Password provvisoria</button>${u.stato === 'Autorizzato' ? '<button class="btn btn-danger btn-sm" data-block>Blocca</button>' : '<button class="btn btn-ghost btn-sm" data-approve>Riattiva</button>'}</td></tr>`).join('');
     const em = el => el.closest('tr').dataset.e;
     $$('[data-approve]').forEach(b => b.onclick = () => upd(em(b), Object.assign({ stato: 'Autorizzato' }, b.closest('tr').querySelector('[data-role-new]') ? { ruolo: b.closest('tr').querySelector('[data-role-new]').value } : {})));
     $$('[data-block]').forEach(b => b.onclick = () => confirm('Bloccare questo utente? Non potrà più entrare.') && upd(em(b), { stato: 'Bloccato' }));
@@ -505,9 +505,33 @@ async function loadUsers() {
       if (!confirm('Dare a ' + em(b) + ' una password provvisoria? Quella attuale smetterà di funzionare.')) return;
       try { const r2 = await T('adminResetPassword', em(b)); await askConfirm({ title: 'Password provvisoria', text: r2.password + ' — comunicala a ' + em(b) + ': al primo accesso ne sceglierà una sua.', ok: 'Fatto', no: 'Chiudi' }); }
       catch (e) { fail(e); } });
+    $$('[data-edit]').forEach(b => b.onclick = () => editUser(em(b), b.dataset.nome));
     $$('[data-rmdev]').forEach(b => b.onclick = async () => { if (!confirm('Togliere questo dispositivo? Su quel dispositivo l\'utente dovrà rientrare con email e password.')) return; try { await T('removeDevice', em(b), b.dataset.rmdev); loadUsers(); } catch (e) { fail(e); } });
     loadBroadcasts(); loadBadges();
   } catch (e) { fail(e); }
+}
+/** Correggi nome ed email di un utente */
+function editUser(email, nome) {
+  const host = document.createElement('div'); host.className = 'ask';
+  host.innerHTML = `<div class="ask-box" role="dialog" aria-modal="true" style="width:min(400px,100%)"><b style="font-size:17px">Modifica utente</b>
+    <label class="field" style="margin-top:12px"><small>Nome e cognome</small><input id="euNome" maxlength="60" value="${esc(nome)}"></label>
+    <label class="field" style="margin-top:8px"><small>Email</small><input id="euEmail" type="email" autocapitalize="none" value="${esc(email)}"></label>
+    <div class="faint" style="font-size:12.5px;margin-top:8px">Se cambi l'email, da quel momento l'utente entra con quella nuova (la password resta la stessa).</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn btn-ghost btn-sm" data-x>Annulla</button><button class="btn btn-primary btn-sm" data-ok>Salva</button></div></div>`;
+  document.body.appendChild(host); requestAnimationFrame(() => host.classList.add('on'));
+  const close = () => { host.classList.remove('on'); setTimeout(() => host.remove(), 200); };
+  host.querySelector('[data-x]').onclick = close;
+  host.onclick = e => { if (e.target === host) close(); };
+  host.querySelector('[data-ok]').onclick = async () => {
+    const b = host.querySelector('[data-ok]'), n = $('#euNome').value.trim(), m = $('#euEmail').value.trim().toLowerCase();
+    if (n.length < 2) return toast('Scrivi il nome', 'err');
+    b.disabled = true; b.textContent = 'Salvo…';
+    try {
+      if (n !== nome) await T('updateUser', email, { nome: n });
+      if (m !== email) await T('changeEmail', email, m);
+      toast('Utente aggiornato', 'ok'); close(); loadUsers();
+    } catch (e) { fail(e); b.disabled = false; b.textContent = 'Salva'; }
+  };
 }
 async function upd(email, ch) { try { await T('updateUser', email, ch); toast('Utente aggiornato', 'ok'); loadUsers(); } catch (e) { fail(e); } }
 async function loadBroadcasts() {

@@ -17,6 +17,7 @@ function errore(e) {
   if (/Password should be|weak/i.test(m)) return new Error('Password troppo debole: almeno 8 caratteri, lettere e numeri');
   if (/JWT expired|not authenticated|Auth session missing|refresh token/i.test(m)) return new Error('SESSIONE_SCADUTA');
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return new Error('Rete assente o lenta: riprova');
+  if (/profili_nome_unico/i.test(m)) return new Error('Questo nome è già usato da un altro utente');
   if (/row-level security|permission denied/i.test(m)) return new Error('Operazione non permessa');
   return new Error(m || 'Errore');
 }
