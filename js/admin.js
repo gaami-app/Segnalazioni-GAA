@@ -461,6 +461,10 @@ function bindUsers() {
   $('#nuGo').onclick = async () => {
     const b = $('#nuGo'), nome = $('#nuNome').value.trim(), email = $('#nuEmail').value.trim(), ruolo = $('#nuRuolo').value;
     if (!nome || !email) return toast('Scrivi nome ed email', 'err');
+    const tel = telWa($('#nuTel').value);
+    if ($('#nuTel').value.trim() && !tel) return toast('Numero di cellulare non valido', 'err');
+    // la finestra di WhatsApp si apre subito (al tocco), altrimenti il telefono la blocca; poi ci mettiamo il messaggio
+    let wa = tel ? window.open('', '_blank') : null;
     b.disabled = true; b.textContent = 'Creo…';
     try {
       const r = await T('createUser', nome, email, ruolo);
@@ -470,12 +474,13 @@ function bindUsers() {
       $('#nuRes').innerHTML = `<div><b>${esc(r.nome)}</b> creato come <b>${esc(r.ruolo)}</b> · ${esc(r.email)}</div>
         <div>Password provvisoria</div><div class="pw">${esc(r.password)}</div>
         <div class="acts"><button class="btn btn-ghost btn-sm" id="nuCopy">Copia il messaggio</button>
-        <a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(testo)}">Invia su WhatsApp</a></div>
+        <a class="btn btn-primary btn-sm" target="_blank" rel="noopener" href="https://wa.me/${tel}?text=${encodeURIComponent(testo)}">${tel ? 'Invia su WhatsApp a ' + esc($('#nuTel').value.trim()) : 'Invia su WhatsApp'}</a></div>
         <div class="faint" style="font-size:12.5px">Questa password si vede solo adesso: mandala subito. Se si perde, usa "Password provvisoria" nell'elenco.</div>`;
       $('#nuCopy').onclick = async () => { try { await navigator.clipboard.writeText(testo); toast('Messaggio copiato', 'ok'); } catch (e) { toast('Copia non riuscita: seleziona la password a mano', 'err'); } };
-      $('#nuNome').value = $('#nuEmail').value = ''; $('#nuRuolo').value = 'Operator';
+      if (wa) { try { wa.location.href = `https://wa.me/${tel}?text=${encodeURIComponent(testo)}`; } catch (e) { /* resta il pulsante */ } wa = null; }
+      $('#nuNome').value = $('#nuEmail').value = $('#nuTel').value = ''; $('#nuRuolo').value = 'Operator';
       loadUsers();
-    } catch (e) { fail(e); }
+    } catch (e) { if (wa) wa.close(); fail(e); }
     finally { b.disabled = false; b.textContent = 'Crea'; }
   };
   $('#bSend').onclick = async () => { try { const a = $('#bTo').value; await T('broadcast', $('#bTitle').value, $('#bText').value, $('#bDur').value, a); toast(a ? 'Messaggio inviato a ' + $('#bTo').selectedOptions[0].textContent : 'Messaggio inviato a tutti', 'ok'); $('#bTitle').value = $('#bText').value = ''; loadBroadcasts(); } catch (e) { fail(e); } };
@@ -509,6 +514,13 @@ async function loadUsers() {
     $$('[data-rmdev]').forEach(b => b.onclick = async () => { if (!confirm('Togliere questo dispositivo? Su quel dispositivo l\'utente dovrà rientrare con email e password.')) return; try { await T('removeDevice', em(b), b.dataset.rmdev); loadUsers(); } catch (e) { fail(e); } });
     loadBroadcasts(); loadBadges();
   } catch (e) { fail(e); }
+}
+/** Numero per WhatsApp: solo cifre con prefisso internazionale (i cellulari italiani senza prefisso diventano 39…) */
+function telWa(v) {
+  let n = String(v || '').replace(/[^\d+]/g, '');
+  if (!n) return '';
+  if (n.startsWith('+')) n = n.slice(1); else if (n.startsWith('00')) n = n.slice(2); else if (/^3\d{8,9}$/.test(n)) n = '39' + n;
+  return /^\d{8,15}$/.test(n) ? n : '';
 }
 /** Correggi nome ed email di un utente */
 function editUser(email, nome) {

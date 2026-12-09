@@ -1,6 +1,6 @@
 /* Segnalazioni GAA — funzionamento senza rete: le pagine dell'app restano sul telefono.
    I dati (Supabase) passano sempre dalla rete; le foto non inviate stanno nella coda dell'app. */
-const VERSIONE = 'gaa2-v11';
+const VERSIONE = 'gaa2-v12';
 const FILE = ['./', 'index.html', 'admin.html', 'config.js', 'css/stile.css', 'js/utilita.js', 'js/ocr.js', 'js/api.js', 'js/app.js', 'js/api-admin.js', 'js/admin.js', 'js/grafici.js', 'js/calcoli.js',
   'vendor/supabase.js', 'vendor/591.supabase.js', 'manifest.webmanifest', 'img/icona-192.png', 'img/icona-180.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSIONE).then(c => c.addAll(FILE)).then(() => self.skipWaiting())); });

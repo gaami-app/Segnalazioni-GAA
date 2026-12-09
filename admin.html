@@ -120,7 +120,7 @@
 .bmsg .st.on{background:rgba(52,211,153,.14);color:var(--ok)}.bmsg .st.off{background:rgba(var(--fg),.08);color:var(--ink3)}
 @media (max-width:760px){.bform{grid-template-columns:1fr}.bmsg{flex-wrap:wrap}}
 
-.nform{display:grid;grid-template-columns:1.2fr 1.4fr 150px auto;gap:10px;align-items:end}
+.nform{display:grid;grid-template-columns:1.2fr 1.4fr 1fr 140px auto;gap:10px;align-items:end}
 .nform select{background:none;border:0;outline:0;color:var(--ink);font-size:15px;width:100%}
 .nform select option{background:var(--thumb)}
 .nres{margin-top:14px;border-radius:18px;padding:14px 16px;background:rgba(52,211,153,.10);border:1px solid rgba(52,211,153,.3);display:flex;flex-direction:column;gap:10px}
@@ -327,6 +327,7 @@
         <div class="nform">
           <label class="field"><small>Nome e cognome</small><input id="nuNome" maxlength="60" autocomplete="off" placeholder="Mario Rossi"></label>
           <label class="field"><small>Email</small><input id="nuEmail" type="email" autocomplete="off" autocapitalize="none" placeholder="mario@esempio.it"></label>
+          <label class="field"><small>Cellulare (per WhatsApp)</small><input id="nuTel" type="tel" inputmode="tel" autocomplete="off" placeholder="333 1234567"></label>
           <label class="field"><small>Ruolo</small><select id="nuRuolo"><option>Operator</option><option>Supervisor</option><option>Admin</option></select></label>
           <button class="btn btn-primary" id="nuGo">Crea</button></div>
         <div class="nres" id="nuRes" hidden></div></div>
