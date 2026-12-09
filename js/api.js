@@ -68,6 +68,27 @@ async function sveglia(id) {
   } catch (e) { /* niente */ }
 }
 
+/** Indirizzo scritto a mano -> punto sulla mappa (OpenStreetMap). null se non trovato. */
+async function posizioneDa(luogo) {
+  const l = String(luogo || '').trim(); if (l.length < 5) return null;
+  const q = /milano|\b\d{5}\b|\([A-Z]{2}\)|,\s*[A-Za-zÀ-ú' ]{3,}$/i.test(l) ? l : l + ', Milano';
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=it&accept-language=it&q=' + encodeURIComponent(q));
+    if (!r.ok) return null;
+    const j = (await r.json())[0];
+    return j ? { lat: Number(j.lat), lng: Number(j.lon) } : null;
+  } catch (e) { return null; }
+}
+/** Se il luogo è stato corretto, sposta anche il punto sulla mappa (tranne per le foto con il GPS del telefono) */
+async function conPosizione(id, upd) {
+  const { data: r } = await ok(sb.from('segnalazioni').select('luogo,lat,modalita').eq('id', id).maybeSingle());
+  if (!r || !upd.luogo || (upd.luogo || '') === (r.luogo || '')) return false;
+  if (r.lat != null && r.modalita === 'Fotocamera app') return false;
+  const p = await posizioneDa(upd.luogo);
+  if (p) { upd.lat = p.lat; upd.lng = p.lng; }
+  return !!p;
+}
+
 window.API = {
   /* ------------------------------------------------ accesso */
   async login(email, pw, device, desc) {
@@ -191,11 +212,12 @@ window.API = {
     return { totale: count || 0, altre: (count || 0) > (pg + 1) * n, items };
   },
   async updateMyReport(_t, id, f) {
-    const upd = { targa: normPlate(f.targa || '') || null, luogo: f.luogo || null, nota: f.nota || null };
+    const upd = { targa: normPlate(f.targa || '') || null, luogo: (f.luogo || '').trim() || null, nota: f.nota || null };
     Object.keys(FLAG_COL).forEach(k => (upd[FLAG_COL[k]] = !!(f.flags && f.flags[k])));
+    const mappa = await conPosizione(id, upd);
     const { data } = await ok(sb.from('segnalazioni').update(upd).eq('id', id).select('id'));
     if (!data.length) throw new Error('Segnalazione non trovata');
-    return { modifiche: 1 };
+    return { modifiche: 1, mappa };
   },
   async deleteReport(_t, id) {
     const { data } = await ok(sb.from('segnalazioni').delete().eq('id', id).select('id'));

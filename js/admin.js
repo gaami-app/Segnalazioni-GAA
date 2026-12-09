@@ -193,7 +193,7 @@ function renderSel() {
   $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
     ['Osservato', fl || '—'], ['Tipo foto', s.tipoFoto], ['Inviata da', s.nome], ['Modo', s.modalita || '—'], ['File', s.nomeFoto || '—']]
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
-  $('#eTarga').value = s.targa; $('#eLuogo').value = s.luogo; $('#eNota').value = s.nota;
+  $('#eTarga').value = s.targa; $('#eLuogo').value = s.luogo; $('#eNota').value = s.nota; $('#eData').value = toLocalInput(s.dataFoto ? new Date(s.dataFoto) : null); $('#eData').dataset.orig = $('#eData').value;
   $('#pHash').textContent = s.hash ? 'SHA-256 dell\'originale: ' + s.hash : '';
   $('#photoSeg').hidden = !s.idCopia;
   showPhoto();
@@ -218,8 +218,9 @@ async function showPhoto() {
 async function saveEdit() {
   const s = D.plate.segnalazioni[D.sel];
   try {
-    const r = await T('staffUpdateReport', s.id, { targa: normPlate($('#eTarga').value), luogo: $('#eLuogo').value, nota: $('#eNota').value });
-    toast(r.modifiche ? 'Modifica salvata' : 'Nessuna modifica', 'ok');
+    const dataCambiata = $('#eData').value && $('#eData').value !== $('#eData').dataset.orig;
+    const r = await T('staffUpdateReport', s.id, { targa: normPlate($('#eTarga').value), luogo: $('#eLuogo').value, nota: $('#eNota').value, dataFoto: dataCambiata ? $('#eData').value : '' });
+    toast(!r.modifiche ? 'Nessuna modifica' : r.mappa ? 'Modifica salvata · punto sulla mappa aggiornato' : 'Modifica salvata', 'ok');
     if (r.modifiche) { const nt = normPlate($('#eTarga').value) || D.plate.targa; openPlate(nt, s.id); loadReports(false); }
   } catch (e) { fail(e); }
 }

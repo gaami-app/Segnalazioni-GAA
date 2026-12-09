@@ -62,8 +62,11 @@ Object.assign(window.API, {
   async photo(_t, id) { const r = await ponte('foto', { id }); return r.dataUrl || ''; },
   async deleteReport(_t, id) { const { data } = await ok(sb.from('segnalazioni').delete().eq('id', id).select('id')); if (!data.length) throw new Error('Solo gli Admin eliminano le segnalazioni degli altri'); for (const k in RIGHE) delete RIGHE[k]; return true; },
   async staffUpdateReport(_t, id, f) {
-    const { data } = await ok(sb.from('segnalazioni').update({ targa: normPlate(f.targa || '') || null, luogo: f.luogo || null, nota: f.nota || null }).eq('id', id).select('id'));
-    return { modifiche: data.length };
+    const upd = { targa: normPlate(f.targa || '') || null, luogo: (f.luogo || '').trim() || null, nota: f.nota || null };
+    if (f.dataFoto) { const d = new Date(f.dataFoto); if (!isNaN(d)) upd.data_foto = d.toISOString(); }
+    const mappa = await conPosizione(id, upd);
+    const { data } = await ok(sb.from('segnalazioni').update(upd).eq('id', id).select('id'));
+    return { modifiche: data.length, mappa };
   },
   async reportHistory(_t, id) {
     const { data } = await ok(sb.from('storico_modifiche').select('creato,autore,prima,dopo').eq('tabella', 'segnalazioni').eq('record_id', id).order('creato', { ascending: false }));

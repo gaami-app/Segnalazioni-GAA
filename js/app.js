@@ -336,7 +336,7 @@ async function submitForm() {
     busy(b, true);
     try {
       const r = await run('updateMyReport', S.token, S.editing.id, { targa, luogo: $('#fLuogo').value, nota: $('#fNota').value, flags });
-      toast(r.modifiche ? 'Modifica salvata' : 'Nessuna modifica', 'ok'); formSheet.close(); loadInvii(false);
+      toast(!r.modifiche ? 'Nessuna modifica' : r.mappa ? 'Modifica salvata · posizione aggiornata' : 'Modifica salvata', 'ok'); formSheet.close(); loadInvii(false);
     } catch (e) { if (!sessionError(e)) toast(e.message, 'err'); }
     finally { busy(b, false, 'Salva le modifiche'); }
     return;

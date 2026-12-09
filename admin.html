@@ -389,7 +389,8 @@
       <div class="box" id="pRepBox"><div class="lbl" style="margin-bottom:8px">Segnalazione selezionata</div><dl class="kv" id="pKv"></dl>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
           <label class="field"><small>Targa</small><input id="eTarga" maxlength="10"></label>
-          <label class="field"><small>Luogo</small><input id="eLuogo"></label></div>
+          <label class="field"><small>Luogo (correggilo se manca o è sbagliato)</small><input id="eLuogo" placeholder="Via, civico, città"></label></div>
+        <label class="field" style="margin-top:8px"><small>Data e ora della foto (correggila se il timbro è stato letto male)</small><input id="eData" type="datetime-local" step="1"></label>
         <label class="field" style="margin-top:8px"><small>Note</small><input id="eNota"></label>
         <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px;flex:1;min-width:160px">La foto non si modifica. Ogni correzione va nelle notifiche.</span><button class="btn btn-danger btn-sm" id="eDel">Elimina questa segnalazione</button></div>
         <div class="hist" id="pHist" style="margin-top:10px"></div>
