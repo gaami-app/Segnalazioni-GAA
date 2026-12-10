@@ -78,9 +78,12 @@ function bindFilters() {
 async function loadKpis() {
   try {
     const s = await T('getStats', 30);
+    // quando i numeri si aggiornano ripartono da quelli già mostrati (non da zero): salgono o scendono solo se cambiano davvero
+    const prima = $$('#kpis .v').map(e => Number(e.dataset.n) || 0);
     $('#kpis').innerHTML = [['Segnalazioni', s.totale, 'ultimi 30 giorni'], ['Targhe segnalate', s.targhe, `${s.ricorrenti} più di 3 volte`],
       ['Targhe nell\'Indice', s.indice, `${s.incomplete} con dati incompleti`], ['Senza targa', s.senzaTarga, 'da completare']]
       .map(k => `<div class="kpi glass"><div class="l">${k[0]}</div><div class="v" data-n="${Number(k[1]) || 0}">0</div><div class="s">${k[2]}</div></div>`).join('');
+    $$('#kpis .v').forEach((e, i) => { if (prima.length) { e.dataset.ora = prima[i] || 0; e.textContent = (prima[i] || 0).toLocaleString('it-IT'); } });
     contaSu($('#kpis'));
   } catch (e) { fail(e); }
 }

@@ -29,7 +29,7 @@ function contaSu(root) {
   $$('[data-n]', root).forEach(el => {
     const fine = Number(el.dataset.n) || 0, suff = el.dataset.suff || '';
     const scrivi = v => (el.textContent = Math.round(v).toLocaleString('it-IT') + suff);
-    if (ANIMA_OFF() || fine === 0) return scrivi(fine);
+    if (ANIMA_OFF() || fine === Number(el.dataset.ora || 0)) return scrivi(fine);
     const da = Number(el.dataset.ora || 0), t0 = performance.now(), dur = Math.min(1400, 600 + Math.log10(fine + 1) * 220);
     cancelAnimationFrame(el._raf);
     const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.dataset.ora = da + (fine - da) * e; scrivi(da + (fine - da) * e); if (k < 1) el._raf = requestAnimationFrame(passo); };
