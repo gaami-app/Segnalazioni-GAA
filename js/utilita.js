@@ -13,10 +13,8 @@ function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-function prettyPlate(t) {
-  const m = String(t || '').match(/^([A-Z]{2})(\d{3})([A-Z]{2})$/);
-  return m ? `${m[1]} ${m[2]} ${m[3]}` : String(t || '');
-}
+/** Le targhe si mostrano sempre tutte attaccate, come sono salvate (es. GR408RD): così si cercano e si confrontano senza errori */
+function prettyPlate(t) { return String(t || '').toUpperCase().replace(/\s+/g, ''); }
 
 /** Targa disegnata come quella vera */
 function plateHtml(t, h) {

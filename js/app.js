@@ -351,7 +351,7 @@ async function proponiTarga(files) {
     if (r.targa && !cur.targaManuale && !cur.targaTrovata) {
       cur.targaTrovata = r.targa;
       $('#fTarga').value = r.targa; lookupVehicle(r.targa);
-      box.innerHTML = `<span style="color:var(--ok)">✓</span> Targa letta dalla foto: <b>${esc(r.targa.replace(/^(..)(...)(..)$/, '$1 $2 $3'))}</b> · controllala, puoi correggerla`;
+      box.innerHTML = `<span style="color:var(--ok)">✓</span> Targa letta dalla foto: <b>${esc(r.targa)}</b> · controllala, puoi correggerla`;
       if (navigator.vibrate) navigator.vibrate(12);
     }
   }
