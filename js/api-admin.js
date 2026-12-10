@@ -134,12 +134,12 @@ Object.assign(window.API, {
     const da = new Date(Date.now() - (Number(giorni) || 30) * 864e5).toISOString(), pts = [];
     for (let from = 0; ; from += 1000) {
       const { data } = await ok(sb.from('segnalazioni').select('id,lat,lng,targa,luogo,data_foto,ricevuta,autore_email')
-        .gt('ricevuta', da).not('lat', 'is', null).not('lng', 'is', null).order('ricevuta').range(from, from + 999));
-      data.forEach(r => pts.push({ id: r.id, lat: Number(r.lat), lng: Number(r.lng), targa: r.targa || '', ind: r.luogo || '', t: Date.parse(r.data_foto || r.ricevuta), op: r.autore_email || '' }));
+        .or(`data_foto.gt.${da},ricevuta.gt.${da}`).not('lat', 'is', null).not('lng', 'is', null).order('ricevuta').range(from, from + 999));
+      data.filter(r => (r.data_foto || r.ricevuta) > da).forEach(r => pts.push({ id: r.id, lat: Number(r.lat), lng: Number(r.lng), targa: r.targa || '', ind: r.luogo || '', t: Date.parse(r.data_foto || r.ricevuta), op: r.autore_email || '' }));
       if (data.length < 1000) break;
     }
-    const { count } = await ok(sb.from('segnalazioni').select('id', { count: 'exact' }).gt('ricevuta', da).range(0, 0));
-    return { punti: pts, totale: count || pts.length };
+    const tutte = await righe(Number(giorni) || 30);
+    return { punti: pts, totale: Math.max(tutte.length, pts.length) };
   },
 
   /* ------------------------------------------------ notifiche */

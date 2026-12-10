@@ -61,13 +61,13 @@ function computeAlerts(rows, now) {
 }
 
 function computeStats(rows, giorni, names, indice, now) {
-  const n = Math.min(Math.max(Number(giorni) || 30, 1), 365), from = now - n * DAY;
-  rows = rows.filter(r => r.ric >= from);
+  const n = Math.min(Math.max(Number(giorni) || 30, 1), 3650), from = now - n * DAY;
+  rows = rows.filter(r => (r.t || r.ric) >= from);   // periodo contato sulla data della foto
   const perDay = {}, heat = Array.from({ length: 7 }, () => Array(24).fill(0));
   const gruppi = { 'Milano': 0, 'Altri comuni lombardi': 0, 'Fuori regione': 0, 'Non indicato': 0 };
   const targhe = {}, membri = {}, flagCount = {};
   rows.forEach(r => {
-    const k = dayKey(r.ric); perDay[k] = (perDay[k] || 0) + 1;
+    const k = dayKey(r.t || r.ric); perDay[k] = (perDay[k] || 0) + 1;
     const p = partsRome(r.t), dow = DOW[String(p.weekday).toLowerCase().slice(0, 3)];
     if (dow != null) heat[dow][Number(p.hour) % 24]++;
     if (r.targa) targhe[r.targa] = (targhe[r.targa] || 0) + 1;
@@ -77,14 +77,15 @@ function computeStats(rows, giorni, names, indice, now) {
   });
   const top = (o, k) => Object.keys(o).sort((a, b) => o[b] - o[a]).slice(0, k).map(x => ({ nome: x, n: o[x] }));
   const days = [];
-  for (let i = n - 1; i >= 0; i--) { const k = dayKey(now - i * DAY); days.push({ giorno: k, n: perDay[k] || 0 }); }
+  for (let i = Math.min(n, 365) - 1; i >= 0; i--) { const k = dayKey(now - i * DAY); days.push({ giorno: k, n: perDay[k] || 0 }); }
   return {
     giorni: n, totale: rows.length, targhe: Object.keys(targhe).length, ricorrenti: Object.keys(targhe).filter(t => targhe[t] > 3).length,
     indice: indice.totale, incomplete: indice.incomplete,
     perGiorno: days, orari: heat, comuni: Object.keys(gruppi).map(g => ({ nome: g, n: gruppi[g] })),
     topTarghe: top(targhe, 500), membri: top(membri, 8),
     spunte: Object.keys(FLAG_LABELS).map(k => ({ nome: FLAG_LABELS[k], n: flagCount[k] || 0 })),
-    senzaTarga: rows.filter(r => !r.targa).length
+    senzaTarga: rows.filter(r => !r.targa).length,
+    conPosizione: rows.filter(r => r.lat != null).length, conLuogo: rows.filter(r => r.ind).length, conTarga: rows.filter(r => r.targa).length
   };
 }
 if (typeof module !== 'undefined') module.exports = { computeAlerts, computeStats, dayKey, comuneGroup };

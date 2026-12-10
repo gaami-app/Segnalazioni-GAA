@@ -112,6 +112,8 @@ body{min-height:100dvh;overscroll-behavior:none}
 .preview::after{content:'Tocca per ingrandire';position:absolute;right:10px;bottom:10px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:999px;pointer-events:none}
 .mph{width:200px}.mph img{height:140px}
 .rowcp{display:grid;grid-template-columns:1fr 104px;gap:10px}
+.tocr{font-size:13px;color:var(--ink2);margin:6px 2px 0;display:flex;align-items:center;gap:6px}
+.tocr b{color:var(--ink)}
 .addrow{display:flex;gap:8px;flex-wrap:wrap}
 .addrow .btn{flex:1;min-width:140px}
 .plate-edit{display:flex;align-items:center;gap:12px}
@@ -253,6 +255,7 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
       <div class="addrow" id="fAddRow"><button class="btn btn-ghost btn-sm" id="fAddCam" type="button">+ Scatta un'altra</button><button class="btn btn-ghost btn-sm" id="fAddGal" type="button">+ Dalla galleria</button></div>
       <div class="lbl">Targa · controlla prima di inviare</div>
       <div class="plate-edit"><div class="plate-input"><span class="eu">I</span><input id="fTarga" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB123CD"></div></div>
+      <div class="tocr" id="fTargaOcr" hidden></div>
       <div class="ocr-hint" id="fOcr"></div>
       <div class="vcard" id="fVeh" hidden></div>
       <label class="field"><small>Data e ora della foto</small><input id="fData" type="datetime-local" step="1"></label>

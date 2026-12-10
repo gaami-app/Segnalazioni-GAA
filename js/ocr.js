@@ -124,3 +124,92 @@ async function readPhoto(file) {
   return out;
 }
 
+
+/* ---------------------------------------------------------------- lettura della targa
+   Cerca nella foto le bande blu della targa italiana (a sinistra "I" con le stelle, a destra anno/provincia),
+   ritaglia la parte bianca in mezzo e legge solo lettere e numeri. Si accetta SOLO il formato AA 000 AA:
+   così scritte come "Monte Rosa 119" non vengono mai scambiate per una targa. È una proposta: l'operatore la controlla. */
+let ocrTarga = null;
+async function ocrTargaWorker() {
+  if (!window.Tesseract) return null;
+  if (!ocrTarga) {
+    ocrTarga = await Tesseract.createWorker('eng');
+    await ocrTarga.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: 'ABCDEFGHJKLMNPRSTVWXYZ0123456789' });
+  }
+  return ocrTarga;
+}
+const T_LETT = { '0': 'D', '1': 'L', '2': 'Z', '4': 'A', '5': 'S', '6': 'G', '7': 'T', '8': 'B', 'O': 'D', 'Q': 'D', 'U': 'V', 'I': 'L' };
+const T_NUM = { 'O': '0', 'D': '0', 'Q': '0', 'U': '0', 'I': '1', 'L': '1', 'T': '7', 'Z': '2', 'S': '5', 'B': '8', 'G': '6', 'A': '4' };
+/** Testo letto -> targa italiana AA000AA, correggendo le lettere/cifre che si confondono a seconda della posizione */
+function targaDaTesto(t) {
+  const s = String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  for (let i = 0; i + 7 <= s.length; i++) {
+    const w = s.slice(i, i + 7).split('');
+    let corr = 0;
+    const fix = w.map((c, k) => { const lett = k < 2 || k > 4, ok = lett ? /[A-HJ-NPR-TV-Z]/.test(c) : /\d/.test(c); if (ok) return c; corr++; return (lett ? T_LETT : T_NUM)[c] || c; }).join('');
+    // al massimo 2 caratteri corretti: con più correzioni è più probabile una scritta qualsiasi che una targa
+    if (corr <= 2 && /^[A-HJ-NPR-TV-Z]{2}\d{3}[A-HJ-NPR-TV-Z]{2}$/.test(fix)) return fix;
+  }
+  return '';
+}
+/** Zone della foto che sembrano una targa: due bande blu alla stessa altezza con il bianco in mezzo */
+function zoneTarga(img) {
+  const W = Math.min(900, img.width), H = Math.round(img.height * W / img.width), sc = img.width / W;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, W, H);
+  const a = g.getImageData(0, 0, W, H).data, blu = new Uint8Array(W * H), lum = new Uint8Array(W * H);
+  for (let i = 0, p = 0; i < a.length; i += 4, p++) {
+    const r = a[i], gg = a[i + 1], b = a[i + 2];
+    blu[p] = b > 70 && b > r + 45 && b > gg + 15 ? 1 : 0;
+    lum[p] = (r * 3 + gg * 6 + b) / 10;
+  }
+  // macchie blu (componenti connesse)
+  const seen = new Uint8Array(W * H), blobs = [], st = [];
+  for (let p0 = 0; p0 < W * H; p0++) {
+    if (!blu[p0] || seen[p0]) continue;
+    let x0 = W, y0 = H, x1 = 0, y1 = 0, n = 0; st.push(p0); seen[p0] = 1;
+    while (st.length) {
+      const p = st.pop(), x = p % W, y = (p / W) | 0; n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (const q of [p - 1, p + 1, p - W, p + W]) if (q >= 0 && q < W * H && blu[q] && !seen[q] && Math.abs((q % W) - x) <= 1) { seen[q] = 1; st.push(q); }
+    }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if (h >= 7 && w >= 3 && w / h > 0.18 && w / h < 0.9 && n > w * h * 0.45) blobs.push({ x0, y0, x1, y1, w, h });
+  }
+  const bianco = (x0, y0, x1, y1) => { let s = 0, k = 0; for (let y = y0; y <= y1; y += 2) for (let x = x0; x <= x1; x += 2) { s += lum[y * W + x] > 150 ? 1 : 0; k++; } return k ? s / k : 0; };
+  const zone = [];
+  blobs.forEach(L => {
+    // banda destra alla stessa altezza, a 3,2–5,8 volte l'altezza
+    const R = blobs.find(B => B !== L && B.x0 > L.x1 && Math.abs(B.h - L.h) < L.h * 0.35 && Math.abs(B.y0 - L.y0) < L.h * 0.3 && (B.x0 - L.x0) / L.h > 3.2 && (B.x0 - L.x0) / L.h < 5.8);
+    const xa = L.x1 + 1, xb = R ? R.x0 - 1 : Math.min(W - 1, Math.round(L.x0 + 4.3 * L.h)), ya = L.y0, yb = L.y1;
+    if (xb - xa < L.h * 2.2) return;
+    const w = bianco(xa, ya, xb, yb);
+    if (w < 0.35) return;
+    zone.push({ x0: xa * sc, y0: ya * sc, x1: xb * sc, y1: yb * sc, voto: (R ? 2 : 1) + w });
+  });
+  return zone.sort((p, q) => q.voto - p.voto).slice(0, 4);
+}
+/** Targa letta da una foto: { targa } oppure { targa: '' } */
+async function leggiTarga(file) {
+  try {
+    const w = await ocrTargaWorker(); if (!w) return { targa: '' };
+    const img = await loadImage(file), voti = {};
+    for (const z of zoneTarga(img)) {
+      const pad = (z.y1 - z.y0) * 0.08;
+      for (const soglia of [0, 115]) {
+        const c = document.createElement('canvas'), sw = z.x1 - z.x0, sh = z.y1 - z.y0 + 2 * pad, H = 90, W = Math.round(sw * H / sh);
+        c.width = W + 20; c.height = H + 20;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.filter = 'grayscale(1) contrast(1.6)';
+        g.drawImage(img, z.x0, Math.max(0, z.y0 - pad), sw, sh, 10, 10, W, H);
+        if (soglia) { const d = g.getImageData(0, 0, c.width, c.height), a = d.data; for (let i = 0; i < a.length; i += 4) { const v = a[i] < soglia ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = v; } g.putImageData(d, 0, 0); }
+        const t = targaDaTesto((await w.recognize(c)).data.text);
+        if (t) { voti[t] = (voti[t] || 0) + 1; if (voti[t] >= 2) return { targa: t }; }
+      }
+    }
+    const best = Object.keys(voti).sort((p, q) => voti[q] - voti[p])[0];
+    return { targa: best || '' };
+  } catch (e) { return { targa: '' }; }
+}
+if (typeof module !== 'undefined') module.exports = { targaDaTesto };

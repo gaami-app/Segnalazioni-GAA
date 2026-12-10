@@ -54,6 +54,7 @@ function openView(v) {
   $$('.nav').forEach(n => n.dataset.view === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
   ['Segnalazioni', 'Verifica', 'Multiplo', 'Analisi', 'Mappa', 'Notifiche', 'Utenti', 'Archivio'].forEach(x => ($('#v' + x).hidden = x !== v));
   window.scrollTo(0, 0);
+  if (v !== 'Analisi') entraInSequenza($('#v' + v));
   ({ Mappa: loadMap, Analisi: loadAnalisi, Notifiche: loadNotif, Utenti: loadUsers, Archivio: loadArchive, Verifica: loadStale })[v]?.();
 }
 
@@ -79,7 +80,8 @@ async function loadKpis() {
     const s = await T('getStats', 30);
     $('#kpis').innerHTML = [['Segnalazioni', s.totale, 'ultimi 30 giorni'], ['Targhe segnalate', s.targhe, `${s.ricorrenti} più di 3 volte`],
       ['Targhe nell\'Indice', s.indice, `${s.incomplete} con dati incompleti`], ['Senza targa', s.senzaTarga, 'da completare']]
-      .map(k => `<div class="kpi glass"><div class="l">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+      .map(k => `<div class="kpi glass"><div class="l">${k[0]}</div><div class="v" data-n="${Number(k[1]) || 0}">0</div><div class="s">${k[2]}</div></div>`).join('');
+    contaSu($('#kpis'));
   } catch (e) { fail(e); }
 }
 async function loadReports(append) {
@@ -397,10 +399,14 @@ async function loadAnalisi() {
     $$('#alerts [data-plate]').forEach(b => b.onclick = () => openPlate(b.dataset.plate));
     $('#perDaySub').textContent = `${s.totale} in ${s.giorni} giorni · media ${(s.totale / s.giorni).toFixed(1)} al giorno`;
     chartDays($('#chDays'), s.perGiorno); chartHeat($('#chHeat'), s.orari);
+    anello($('#rPos'), s.conPosizione, s.totale, 'Sulla mappa', `${s.conPosizione.toLocaleString('it-IT')} di ${s.totale.toLocaleString('it-IT')} hanno la posizione`);
+    anello($('#rLuogo'), s.conLuogo, s.totale, 'Con il luogo', `${s.conLuogo.toLocaleString('it-IT')} hanno via o zona`);
+    anello($('#rTarga'), s.conTarga, s.totale, 'Con la targa', `${(s.totale - s.conTarga).toLocaleString('it-IT')} ancora da completare`);
     chartHBars($('#chPlates'), s.topTarghe, { plate: true, onClick: t => openPlate(t) });
-    $('#nPlates').textContent = s.topTarghe.length > 8 ? s.topTarghe.length + ' targhe · scorri per vederle tutte' : '';
+    { const g = $('#aDays'); $('#nPlates').textContent = (g.value === '3650' ? 'tutte le foto' : 'foto scattate negli ultimi ' + g.selectedOptions[0].textContent) + (s.topTarghe.length > 8 ? ' · ' + s.topTarghe.length + ' targhe, scorri' : ''); }
     chartDonut($('#chDonut'), s.comuni); chartHBars($('#chMembers'), s.membri);
     chartHBars($('#chFlags'), s.spunte.filter(x => x.n));
+    entraInSequenza($('#vAnalisi'));
   } catch (e) { fail(e); }
 }
 $('#aDays') && $('#aDays').addEventListener('change', loadAnalisi);

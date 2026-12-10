@@ -217,11 +217,21 @@ function bindForm() {
   $('#fSend').onclick = submitForm;
   let tm;
   $('#fTarga').addEventListener('input', e => {
+    if (S.current) S.current.targaManuale = true;   // l'operatore l'ha scritta o corretta: la lettura automatica non la tocca più
     const v = normPlate(e.target.value); if (v !== e.target.value) e.target.value = v;
     clearTimeout(tm); tm = setTimeout(() => lookupVehicle(v), 400);
   });
   ['vAut', 'vComune', 'vProv', 'vModello', 'vColore', 'vTitolare'].forEach(id => $('#' + id).addEventListener('input', renderVehicle));
   // scegliendo "RHO (MI)" dall'elenco il comune e la provincia si separano da soli
+  // scrivendo il nome del comune la provincia si compila da sola (se il nome è di un solo comune)
+  $('#vComune').addEventListener('input', e => {
+    const m = e.target.value.match(/^(.*?)\s*\(([A-Za-z]{2})\)\s*$/);
+    if (m) { e.target.value = m[1].toUpperCase(); $('#vProv').value = m[2].toUpperCase(); $('#vProv').dataset.auto = '1'; return renderVehicle(); }
+    const sig = SIGLE[normComune(e.target.value)];
+    if (sig && (!$('#vProv').value || $('#vProv').dataset.auto)) { $('#vProv').value = sig; $('#vProv').dataset.auto = '1'; renderVehicle(); }
+    else if (!sig && $('#vProv').dataset.auto) { $('#vProv').value = ''; delete $('#vProv').dataset.auto; }
+  });
+  $('#vProv').addEventListener('input', () => delete $('#vProv').dataset.auto);
   $('#vComune').addEventListener('change', e => { const m = e.target.value.match(/^(.*?)\s*\(([A-Za-z]{2})\)\s*$/); if (m) { e.target.value = m[1].toUpperCase(); $('#vProv').value = m[2].toUpperCase(); renderVehicle(); } });
   $('#vProv').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2); });
 }
@@ -246,6 +256,7 @@ async function addPhotos(files, modalita) {
   }
   renderPhotos();
   if (navigator.vibrate) navigator.vibrate(15);
+  if (!cur.targaTrovata && !cur.targaManuale) proponiTarga(files);
 }
 function renderPhotos() {
   const cur = S.current; if (!cur) return;
@@ -306,14 +317,16 @@ async function openNew(file, modalita, altre) {
   S.current = { file, modalita, pos, photos: [{ file, modalita, when, pos, tipo: 'VETTURA', url: URL.createObjectURL(file), primo: true }] };
   $('#fTitle').textContent = camera ? 'Nuova segnalazione' : 'Foto caricata';
   $('#fPreview').hidden = false; $('#fImg').src = URL.createObjectURL(file);
-  ['fTarga', 'fNota', 'vAut', 'vComune', 'vProv', 'vModello', 'vColore', 'vTitolare'].forEach(id => ($('#' + id).value = ''));
+  ['fTarga', 'fNota', 'vAut', 'vComune', 'vProv', 'vModello', 'vColore', 'vTitolare'].forEach(id => ($('#' + id).value = '')); delete $('#vProv').dataset.auto;
   $('#fData').value = toLocalInput(when); $('#fLuogo').value = luogo || '';
   setFlags({}); setTipo('VETTURA'); $('#fMore').open = false; renderVehicle();
   $('#fSend').textContent = 'Invia segnalazione'; $('#fHash').hidden = true; $('#fTarga').disabled = false;
   $('#fOcr').hidden = camera;
   $('#fOcr').innerHTML = '<span class="spinner" style="width:14px;height:14px"></span> Leggo data e luogo dal timbro…';
+  $('#fTargaOcr').hidden = true;
   renderPhotos();
   formSheet.open();
+  proponiTarga([file]);
   if (altre && altre.length) addPhotos(altre, modalita);
   if (pos && !luogo) run('reverseGeocode', S.token, pos.lat, pos.lng).then(a => { if (S.current && S.current.file === file && !$('#fLuogo').value) $('#fLuogo').value = a || ''; }).catch(() => {});
   if (camera) return;                    // con la fotocamera dell'app data e luogo sono già quelli veri
@@ -324,6 +337,25 @@ async function openNew(file, modalita, altre) {
   if (r.date) { $('#fData').value = toLocalInput(r.date); found.push('data'); }
   if (r.addr && !$('#fLuogo').value) { $('#fLuogo').value = r.addr; found.push('luogo'); }
   $('#fOcr').innerHTML = found.length ? `<span style="color:var(--ok)">✓</span> Letti in automatico: ${found.join(', ')}. Controllali.` : 'Timbro non leggibile: controlla data e luogo.';
+}
+
+/** Legge la targa dalle foto (una alla volta) e la propone; non sovrascrive mai quella scritta a mano */
+async function proponiTarga(files) {
+  const cur = S.current; if (!cur || S.editing || typeof leggiTarga !== 'function') return;
+  const box = $('#fTargaOcr');
+  if (!cur.targaTrovata && !cur.targaManuale) { box.hidden = false; box.innerHTML = '<span class="spinner" style="width:13px;height:13px"></span> Cerco la targa nella foto…'; }
+  for (const f of files) {
+    if (S.current !== cur || cur.targaTrovata || cur.targaManuale) break;
+    const r = await leggiTarga(f);
+    if (S.current !== cur) return;
+    if (r.targa && !cur.targaManuale && !cur.targaTrovata) {
+      cur.targaTrovata = r.targa;
+      $('#fTarga').value = r.targa; lookupVehicle(r.targa);
+      box.innerHTML = `<span style="color:var(--ok)">✓</span> Targa letta dalla foto: <b>${esc(r.targa.replace(/^(..)(...)(..)$/, '$1 $2 $3'))}</b> · controllala, puoi correggerla`;
+      if (navigator.vibrate) navigator.vibrate(12);
+    }
+  }
+  if (S.current === cur && !cur.targaTrovata && !cur.targaManuale) box.innerHTML = 'Targa non letta dalla foto: scrivila tu';
 }
 
 async function submitForm() {
@@ -465,7 +497,7 @@ function openEdit(it) {
   if (!it) return;
   S.editing = it; S.current = null; S.veh = null;
   $('#fTitle').textContent = it.targa ? 'Modifica segnalazione' : 'Completa la segnalazione';
-  $('#fPreview').hidden = !it.thumb; $('#fImg').src = it.thumb || ''; $('#fDel').hidden = false; $('#fMulti').hidden = true; $('#fAddRow').hidden = true; $('#fTipo').hidden = false;
+  $('#fPreview').hidden = !it.thumb; $('#fImg').src = it.thumb || ''; $('#fDel').hidden = false; $('#fTargaOcr').hidden = true; $('#fMulti').hidden = true; $('#fAddRow').hidden = true; $('#fTipo').hidden = false;
   $('#fTarga').value = it.targa; $('#fLuogo').value = it.luogo; $('#fNota').value = it.nota;
   $('#fData').value = toLocalInput(it.dataFoto ? new Date(it.dataFoto.replace(' ', 'T')) : null); $('#fData').disabled = true;
   setFlags(it); setTipo(it.tipoFoto || 'VETTURA');
@@ -515,6 +547,8 @@ function renderNotifications(markSeen) {
     : '<div class="empty"><b>Nessun avviso</b>Qui trovi i messaggi del sindacato.</div>';
   if (markSeen && list.length) { S.lastSeen = list[0].data; store('lastSeen', S.lastSeen); }
 }
+const SIGLE = {};   // nome comune -> sigla provincia (solo se il nome è di un comune solo)
+const normComune = v => String(v || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z' ]/g, ' ').replace(/\s+/g, ' ').trim();
 async function loadComuni() {
   try {
     const list = await run('listComuni', S.token), dl = $('#comuniList'), frag = document.createDocumentFragment();
@@ -522,6 +556,9 @@ async function loadComuni() {
     list.forEach(c => { const o = document.createElement('option'); o.value = c.p ? `${c.n} (${c.p})` : c.n; frag.appendChild(o); });
     dl.appendChild(frag);
     $('#provList').innerHTML = [...new Set(list.map(c => c.p).filter(Boolean))].sort().map(p => `<option>${p}</option>`).join('');
+    const visti = {};
+    list.forEach(c => { const k = normComune(c.n); if (!c.p) return; if (visti[k] && visti[k] !== c.p) SIGLE[k] = ''; else { visti[k] = c.p; if (SIGLE[k] !== '') SIGLE[k] = c.p; } });
+    Object.keys(SIGLE).forEach(k => { if (!SIGLE[k]) delete SIGLE[k]; });
   } catch (e) { sessionError(e); }
 }
 

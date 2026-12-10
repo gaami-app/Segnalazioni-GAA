@@ -26,7 +26,7 @@ function chartDays(host, days) {
   const bars = days.map((d, i) => {
     const x = padL + i * bw + 1.5, w = Math.max(2, bw - 3), h = (H - padB) - y(d.n);
     const r = Math.min(4, w / 2, h);
-    return `<path data-i="${i}" d="M${x} ${H - padB} V${y(d.n) + r} q0 -${r} ${r} -${r} h${w - 2 * r} q${r} 0 ${r} ${r} V${H - padB}Z" fill="${AMB}" opacity=".85"/>`;
+    return `<path data-i="${i}" style="--k:${i}" d="M${x} ${H - padB} V${y(d.n) + r} q0 -${r} ${r} -${r} h${w - 2 * r} q${r} 0 ${r} ${r} V${H - padB}Z" fill="${AMB}" opacity=".85"/>`;
   }).join('');
   const every = Math.ceil(days.length / 6);
   const xl = days.map((d, i) => i % every === 0 || i === days.length - 1 ? `<text class="axis" x="${padL + i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${new Date(d.giorno + 'T12:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}</text>` : '').join('');
@@ -52,7 +52,7 @@ function chartHeat(host, m) {
   m.forEach((row, r) => {
     s += `<text class="axis" x="${x0 - 8}" y="${r * ch + 15}" text-anchor="end">${days[r]}</text>`;
     row.forEach((v, h) => { const a = v ? 0.12 + 0.88 * Math.sqrt(v / max) : 0.05;
-      s += `<rect data-r="${r}" data-h="${h}" x="${x0 + h * cw}" y="${r * ch}" width="${cw - 2}" height="${ch - 3}" rx="4" fill="rgba(246,167,35,${a.toFixed(2)})"/>`; });
+      s += `<rect data-r="${r}" data-h="${h}" style="--k:${h + r}" x="${x0 + h * cw}" y="${r * ch}" width="${cw - 2}" height="${ch - 3}" rx="4" fill="rgba(246,167,35,${a.toFixed(2)})"/>`; });
   });
   [0, 6, 12, 18, 23].forEach(h => (s += `<text class="axis" x="${x0 + h * cw + 7.5}" y="${7 * ch + 12}" text-anchor="middle">${h}</text>`));
   let best = [0, 0, 0]; m.forEach((row, r) => row.forEach((v, h) => { if (v > best[0]) best = [v, r, h]; }));
@@ -71,21 +71,24 @@ function chartHeat(host, m) {
 function chartDonut(host, parts) {
   const tot = parts.reduce((a, p) => a + p.n, 0);
   const shown = parts.filter(p => p.n > 0);
-  const R = 80, r0 = 56, c = 100, gap = shown.length > 1 ? 0.035 : 0;
-  let a0 = -Math.PI / 2, paths = '';
+  const R = 68, C = 2 * Math.PI * R, gap = shown.length > 1 ? 4 : 0;
+  let acc = 0, segs = '';
   shown.forEach(p => {
-    const a1 = a0 + p.n / tot * 2 * Math.PI - gap;
-    const P = (a, rr) => `${c + rr * Math.cos(a)} ${c + rr * Math.sin(a)}`, big = a1 - a0 > Math.PI ? 1 : 0;
-    paths += shown.length === 1
-      ? `<circle cx="${c}" cy="${c}" r="${(R + r0) / 2}" fill="none" stroke="${DONUT_COLORS[p.nome]}" stroke-width="${R - r0}"/>`
-      : `<path d="M${P(a0, R)} A${R} ${R} 0 ${big} 1 ${P(a1, R)} L${P(a1, r0)} A${r0} ${r0} 0 ${big} 0 ${P(a0, r0)}Z" fill="${DONUT_COLORS[p.nome]}"/>`;
-    a0 = a1 + gap;
+    const len = Math.max(0, p.n / tot * C - gap);
+    segs += `<circle class="dn-seg" cx="100" cy="100" r="${R}" fill="none" stroke="${DONUT_COLORS[p.nome]}" stroke-width="24"
+      stroke-dasharray="${len} ${C}" stroke-dashoffset="${len}" data-off="0" transform="rotate(${-90 + acc / C * 360} 100 100)"/>`;
+    acc += p.n / tot * C;
   });
   host.innerHTML = `<svg viewBox="0 0 200 200" style="max-width:210px;margin:0 auto" role="img" aria-label="Segnalazioni per comune di autorizzazione">
-    ${tot ? paths : `<circle cx="100" cy="100" r="68" fill="none" style="stroke:rgba(var(--fg),.08)" stroke-width="24"/>`}
-    <text x="100" y="98" text-anchor="middle" style="font:700 28px -apple-system,Inter,sans-serif;fill:var(--ink)">${tot}</text>
+    <circle cx="100" cy="100" r="${R}" fill="none" style="stroke:rgba(var(--fg),.08)" stroke-width="24"/>${segs}
+    <text x="100" y="98" text-anchor="middle" style="font:700 28px -apple-system,Inter,sans-serif;fill:var(--ink)" data-n="${tot}">0</text>
     <text x="100" y="118" text-anchor="middle" class="axis">segnalazioni</text></svg>
     <div class="legend">${parts.map(p => `<div><i style="background:${DONUT_COLORS[p.nome]}"></i>${esc(p.nome)}<b>${tot ? Math.round(p.n / tot * 100) : 0}% · ${p.n}</b></div>`).join('')}</div>`;
+  const go = () => $$('.dn-seg', host).forEach((c, i) => setTimeout(() => (c.style.strokeDashoffset = 0), i * 120));
+  if (typeof ANIMA_OFF === 'function' && ANIMA_OFF()) $$('.dn-seg', host).forEach(c => (c.style.strokeDashoffset = 0));
+  else if (typeof quandoVisibile === 'function') quandoVisibile(host, () => { go(); contaSu(host); });
+  else requestAnimationFrame(go);
+  if (typeof contaSu !== 'function' || ANIMA_OFF()) $$('[data-n]', host).forEach(e => (e.textContent = e.dataset.n));
 }
 
 /** Barre orizzontali (targhe o membri) */
@@ -95,7 +98,7 @@ function chartHBars(host, items, opts) {
   const max = Math.max(...items.map(i => i.n));
   host.innerHTML = items.map(i => `<button class="hbar" ${opts.plate ? `data-plate="${esc(i.nome)}"` : ''} style="grid-template-columns:${opts.plate ? 'auto' : '110px'} 1fr 34px">
     ${opts.plate ? plateHtml(i.nome, 24) : `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.nome)}</span>`}
-    <span class="tr" style="width:${Math.max(2, i.n / max * 100)}%"></span><span class="muted">${i.n}</span></button>`).join('');
+    <span class="tr" style="width:${Math.max(2, i.n / max * 100)}%;--k:${items.indexOf(i)}"></span><span class="muted">${i.n}</span></button>`).join('');
   if (opts.onClick) $$('[data-plate]', host).forEach(b => b.onclick = () => opts.onClick(b.dataset.plate));
 }
 
