@@ -70,8 +70,8 @@ async function loadBadges() {
 /* ---------------------------------------------------------------- segnalazioni */
 function bindFilters() {
   let t; const go = () => { clearTimeout(t); t = setTimeout(() => { D.page = 0; loadReports(false); }, 250); };
-  try { const so = localStorage.getItem('gaa2.ordina'); if (so) $('#fSort').value = so; } catch (e) { /* niente */ }
-  $('#fSort').addEventListener('change', () => { try { localStorage.setItem('gaa2.ordina', $('#fSort').value); } catch (e) { /* niente */ } });
+  try { const so = localStorage.getItem('gaa2.ordina2'); if (so) $('#fSort').value = so; } catch (e) { /* niente */ }
+  $('#fSort').addEventListener('change', () => { try { localStorage.setItem('gaa2.ordina2', $('#fSort').value); } catch (e) { /* niente */ } });
   ['fQ', 'fOp', 'fMod', 'fDa', 'fA', 'fNoT', 'fSort'].forEach(id => $('#' + id).addEventListener('input', go));
   $('#more').onclick = () => { D.page++; loadReports(true); };
 }
@@ -190,6 +190,13 @@ function renderSel() {
   const s = D.plate.segnalazioni[D.sel];
   $('#pRepBox').hidden = !s;
   $('#eDel').hidden = !s || !puoEliminare(s); $('#eDel').onclick = eliminaDaScheda;
+  const sc = $('#eScud');
+  sc.hidden = !s; if (s) { sc.setAttribute('aria-pressed', !!s.scudettoOk); sc.textContent = s.scudettoOk ? '★ Scudetto leggibile' : '☆ Scudetto leggibile'; }
+  sc.onclick = async () => {
+    const cur = D.plate.segnalazioni[D.sel]; if (!cur) return;
+    try { await T('setScudetto', cur.id, !cur.scudettoOk); cur.scudettoOk = !cur.scudettoOk; renderSel();
+      toast(cur.scudettoOk ? 'Segnata come scudetto leggibile' : 'Tolta dagli scudetti leggibili', 'ok'); if (!$('#vAnalisi').hidden) loadSpecchietto(); } catch (e) { fail(e); }
+  };
   if (!s) { $('#bigPhoto').innerHTML = '<span class="faint">Nessuna foto registrata nell\'app</span>'; return; }
   const fl = Object.keys(FL).filter(k => s[k]).map(k => FL[k]).concat(s.segnalaOggi ? ['Segnala oggi'] : []).join(', ');
   $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
@@ -388,6 +395,25 @@ async function uploadMulti() {
 }
 
 /* ---------------------------------------------------------------- analisi e mappa */
+let SPEC = [], SPEC_F = 'ok';
+async function loadSpecchietto() {
+  try { SPEC = await T('specchietto', $('#aDays').value); drawSpecchietto(); } catch (e) { fail(e); }
+}
+function drawSpecchietto() {
+  const nomi = { ok: 'Leggibile', 'da controllare': 'Da controllare', manca: 'Nessuna foto' }, cls = { ok: 'ok', 'da controllare': 'dc', manca: 'no' };
+  const l = SPEC.filter(x => SPEC_F === 'tutte' || x.stato === SPEC_F);
+  const nOk = SPEC.filter(x => x.stato === 'ok').length, nDc = SPEC.filter(x => x.stato === 'da controllare').length;
+  $('#specSub').textContent = `${nOk} con scudetto leggibile · ${nDc} da controllare · segnale dalla scheda della targa con ☆`;
+  $('#specList').innerHTML = l.length ? l.slice(0, 200).map((x, i) => `<button class="spec" data-sp="${esc(x.targa)}" data-id="${esc(x.id)}">
+      <span class="pos">${i + 1}</span>${x.thumb ? `<img class="th" data-th="${esc(x.thumb)}" alt="">` : '<span class="th"></span>'}
+      ${plateHtml(x.targa, 22)}<span class="n">${x.n}<small>segnalazioni · ultima ${esc(fmtDate(new Date(x.ultima).toISOString()))}</small></span>
+      <span class="st ${cls[x.stato]}">${nomi[x.stato]}</span></button>`).join('')
+    : `<div class="faint" style="padding:8px 4px">${SPEC_F === 'ok' ? 'Nessuna targa del periodo ha ancora lo scudetto segnato come leggibile. Apri una targa, scegli la foto dello scudetto e premi ☆ Scudetto leggibile.' : 'Nessuna targa in questo elenco.'}</div>`;
+  $$('#specList [data-sp]').forEach(b => b.onclick = () => openPlate(b.dataset.sp, b.dataset.id || undefined));
+  const keys = [...new Set($$('#specList [data-th]').map(i => i.dataset.th))];
+  if (keys.length) T('thumbs', keys).then(m => $$('#specList [data-th]').forEach(i => { if (m[i.dataset.th]) i.src = m[i.dataset.th]; })).catch(() => {});
+}
+$$('[data-spec]').forEach(b => b.onclick = () => { SPEC_F = b.dataset.spec; $$('[data-spec]').forEach(x => x.setAttribute('aria-pressed', x === b)); drawSpecchietto(); });
 async function loadAnalisi() {
   try {
     const [al, s] = await Promise.all([T('getAlerts'), T('getStats', $('#aDays').value)]);
@@ -406,6 +432,7 @@ async function loadAnalisi() {
     { const g = $('#aDays'); $('#nPlates').textContent = (g.value === '3650' ? 'tutte le foto' : 'foto scattate negli ultimi ' + g.selectedOptions[0].textContent) + (s.topTarghe.length > 8 ? ' · ' + s.topTarghe.length + ' targhe, scorri' : ''); }
     chartDonut($('#chDonut'), s.comuni); chartHBars($('#chMembers'), s.membri);
     chartHBars($('#chFlags'), s.spunte.filter(x => x.n));
+    loadSpecchietto();
     entraInSequenza($('#vAnalisi'));
   } catch (e) { fail(e); }
 }

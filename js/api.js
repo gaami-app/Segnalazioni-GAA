@@ -29,7 +29,7 @@ const validPw = p => /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(p || '');
 function pubReport(r) {
   const o = { id: r.id, ricevuta: r.ricevuta, dataFoto: r.data_foto || '', targa: r.targa || '', luogo: r.luogo || '', nota: r.nota || '',
     modalita: r.modalita || '', tipoFoto: r.tipo_foto || 'VETTURA', hash: r.hash || '', idFoto: r.foto_id || '', idCopia: r.copia_id || '',
-    nomeFoto: r.nome_foto || '', operatore: r.autore_email || '', lat: r.lat, lng: r.lng, statoDrive: r.stato_drive, miniatura: r.miniatura_path || '' };
+    nomeFoto: r.nome_foto || '', operatore: r.autore_email || '', lat: r.lat, lng: r.lng, statoDrive: r.stato_drive, miniatura: r.miniatura_path || '', scudettoOk: !!r.scudetto_ok };
   Object.keys(FLAG_COL).forEach(k => (o[k] = !!r[FLAG_COL[k]]));
   return o;
 }

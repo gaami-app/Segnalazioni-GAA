@@ -151,6 +151,18 @@
 @media (max-width:1100px){.rings{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.rise,.chart svg path[data-i],.chart svg rect[data-r],.hbar .tr{animation:none!important}.ring .arc,.dn-seg{transition:none!important}}
 
+.chip{height:34px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(var(--fg),.06);color:var(--ink2);border:1px solid rgba(var(--fg),.1)}
+.chip[aria-pressed="true"]{background:var(--amb,#f6a723);color:#1d1203;border-color:transparent}
+#eScud[aria-pressed="true"]{background:rgba(246,167,35,.18);color:#ffcf6b;border-color:rgba(246,167,35,.45)}
+.spec{display:grid;grid-template-columns:30px 64px auto 1fr auto;gap:12px;align-items:center;padding:8px 6px;border-top:1px solid rgba(var(--fg),.07);border-radius:12px;width:100%;text-align:left}
+.spec:first-child{border-top:0}.spec:hover{background:rgba(var(--fg),.05)}
+.spec .pos{font:700 15px/1 -apple-system,sans-serif;color:var(--ink3);text-align:center}
+.spec .th{width:64px;height:44px;border-radius:9px;object-fit:cover;background:rgba(var(--fg),.08)}
+.spec .n{font:700 20px/1 "Inter Display",-apple-system,sans-serif;color:var(--ink)}.spec .n small{font:500 12px -apple-system,sans-serif;color:var(--ink3);margin-left:4px}
+.spec .st{font-size:12px;font-weight:650;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.spec .st.ok{background:rgba(52,211,153,.14);color:var(--ok)}.spec .st.dc{background:rgba(246,167,35,.15);color:#ffcf6b}.spec .st.no{background:rgba(var(--fg),.07);color:var(--ink3)}
+@media (max-width:760px){.spec{grid-template-columns:24px 52px 1fr auto}.spec .th{width:52px;height:38px}.spec .st{grid-column:3/5;justify-self:start}}
+
 /* membri */
 .mtable{width:100%;border-collapse:collapse;font-size:14px}
 .mtable th{text-align:left;font-size:11.5px;color:var(--ink3);text-transform:uppercase;letter-spacing:.06em;font-weight:650;padding:6px 10px}
@@ -269,7 +281,7 @@
         <label class="ctl glass">Modo <select id="fMod"><option value="">Tutti</option></select></label>
         <label class="ctl glass">Dal <input type="date" id="fDa"></label>
         <label class="ctl glass">Al <input type="date" id="fA"></label>
-        <label class="ctl glass">Ordina <select id="fSort"><option value="foto_desc">Data foto, più recenti</option><option value="foto_asc">Data foto, più vecchie</option><option value="ric_desc">Arrivate di recente</option><option value="targa_asc">Targa A → Z</option><option value="targa_desc">Targa Z → A</option></select></label>
+        <label class="ctl glass">Ordina <select id="fSort"><option value="ric_desc">Arrivate di recente</option><option value="foto_desc">Data foto, più recenti</option><option value="foto_asc">Data foto, più vecchie</option><option value="targa_asc">Targa A → Z</option><option value="targa_desc">Targa Z → A</option></select></label>
         <label class="ctl glass"><input type="checkbox" id="fNoT"> Senza targa</label>
       </div>
       <div class="kpis" id="kpis"></div>
@@ -314,6 +326,10 @@
       <div class="head"><h1>Analisi e avvisi<small>Avvisi controllati ogni ora · i critici arrivano anche per mail agli Admin</small></h1><span class="sp"></span>
         <label class="ctl glass">Periodo <select id="aDays"><option value="7">7 giorni</option><option value="30" selected>30 giorni</option><option value="90">90 giorni</option><option value="365">12 mesi</option><option value="3650">Tutto</option></select></label></div>
       <div class="rings"><div class="card glass ringcard" id="rPos"></div><div class="card glass ringcard" id="rLuogo"></div><div class="card glass ringcard" id="rTarga"></div></div>
+      <div class="card glass" style="margin-bottom:14px" id="specCard"><h3>Specchietto · targhe più segnalate con lo scudetto<small id="specSub"></small></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px">
+          <button class="chip" data-spec="ok" aria-pressed="true">Scudetto leggibile</button><button class="chip" data-spec="da controllare" aria-pressed="false">Da controllare</button><button class="chip" data-spec="tutte" aria-pressed="false">Tutte</button></div>
+        <div id="specList" class="scrollbox"></div></div>
       <div class="alerts" id="alerts"></div>
       <div class="grid2">
         <div class="card glass"><h3>Segnalazioni al giorno<small id="perDaySub"></small></h3><div class="chart" id="chDays"></div></div>
@@ -415,7 +431,7 @@
           <label class="field"><small>Luogo (correggilo se manca o è sbagliato)</small><input id="eLuogo" placeholder="Via, civico, città"></label></div>
         <label class="field" style="margin-top:8px"><small>Data e ora della foto (correggila se il timbro è stato letto male)</small><input id="eData" type="datetime-local" step="1"></label>
         <label class="field" style="margin-top:8px"><small>Note</small><input id="eNota"></label>
-        <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px;flex:1;min-width:160px">La foto non si modifica. Ogni correzione va nelle notifiche.</span><button class="btn btn-danger btn-sm" id="eDel">Elimina questa segnalazione</button></div>
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px;flex:1;min-width:160px">La foto non si modifica. Ogni correzione va nelle notifiche.</span><button class="btn btn-ghost btn-sm" id="eScud" aria-pressed="false">☆ Scudetto leggibile</button><button class="btn btn-danger btn-sm" id="eDel">Elimina questa segnalazione</button></div>
         <div class="hist" id="pHist" style="margin-top:10px"></div>
         <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--ink3);margin-top:8px" id="pHash"></div></div>
       <div class="box"><div class="lbl" style="margin-bottom:8px">Fascicolo per l'esposto</div>

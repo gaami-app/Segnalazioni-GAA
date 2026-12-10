@@ -42,7 +42,7 @@ Object.assign(window.API, {
     if (f.da) q = q.gte('ricevuta', new Date(f.da + 'T00:00:00').toISOString());
     if (f.a) q = q.lte('ricevuta', new Date(f.a + 'T23:59:59').toISOString());
     if (f.senzaTarga) q = q.is('targa', null);
-    const o = f.ordina || 'foto_desc';
+    const o = f.ordina || 'ric_desc';
     if (o === 'foto_desc' || o === 'foto_asc') q = q.order('data_foto', { ascending: o === 'foto_asc', nullsFirst: false }).order('ricevuta', { ascending: o === 'foto_asc' });
     else if (o === 'targa_asc' || o === 'targa_desc') q = q.order('targa', { ascending: o === 'targa_asc', nullsFirst: false }).order('data_foto', { ascending: false, nullsFirst: false });
     else q = q.order('ricevuta', { ascending: false });
@@ -61,6 +61,31 @@ Object.assign(window.API, {
   },
   async photo(_t, id) { const r = await ponte('foto', { id }); return r.dataUrl || ''; },
   async deleteReport(_t, id) { const { data } = await ok(sb.from('segnalazioni').delete().eq('id', id).select('id')); if (!data.length) throw new Error('Solo gli Admin eliminano le segnalazioni degli altri'); for (const k in RIGHE) delete RIGHE[k]; return true; },
+  /** Segna (o toglie) la foto come "scudetto leggibile" */
+  async setScudetto(_t, id, val) {
+    const { data } = await ok(sb.from('segnalazioni').update({ scudetto_ok: !!val }).eq('id', id).select('id'));
+    if (!data.length) throw new Error('Segnalazione non trovata'); return true;
+  },
+  /** Specchietto: targhe più segnalate nel periodo, con lo stato della foto dello scudetto */
+  async specchietto(_t, giorni) {
+    const rows = await righe(Number(giorni) || 30), conta = {}, ultima = {};
+    rows.forEach(r => { if (!r.targa) return; conta[r.targa] = (conta[r.targa] || 0) + 1; const t = r.t || r.ric; if (!ultima[r.targa] || t > ultima[r.targa]) ultima[r.targa] = t; });
+    const targhe = Object.keys(conta);
+    const sc = {};
+    for (let i = 0; i < targhe.length; i += 150) {
+      const { data } = await ok(sb.from('segnalazioni').select('id,targa,scudetto_ok,tipo_foto,miniatura_path,foto_id,data_foto')
+        .in('targa', targhe.slice(i, i + 150)).or('scudetto_ok.eq.true,tipo_foto.eq.SCUDETTO').order('data_foto', { ascending: false, nullsFirst: false }).range(0, 4999));
+      data.forEach(r => {
+        const cur = sc[r.targa], meglio = !cur || (r.scudetto_ok && !cur.scudetto_ok);
+        if (meglio) sc[r.targa] = r;
+      });
+    }
+    return targhe.map(t => {
+      const r = sc[t];
+      return { targa: t, n: conta[t], ultima: ultima[t], stato: r ? (r.scudetto_ok ? 'ok' : 'da controllare') : 'manca',
+        id: r ? r.id : '', thumb: r ? (r.miniatura_path ? 'm:' + r.miniatura_path : r.foto_id ? 'd:' + r.foto_id : '') : '' };
+    }).sort((a, b) => b.n - a.n || (Number(new Date(b.ultima)) || 0) - (Number(new Date(a.ultima)) || 0));
+  },
   async staffUpdateReport(_t, id, f) {
     const upd = { targa: normPlate(f.targa || '') || null, luogo: (f.luogo || '').trim() || null, nota: f.nota || null };
     if (f.dataFoto) { const d = new Date(f.dataFoto); if (!isNaN(d)) upd.data_foto = d.toISOString(); }
