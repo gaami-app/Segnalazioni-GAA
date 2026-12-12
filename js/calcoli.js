@@ -22,7 +22,32 @@ function comuneGroup(r) {
   return LOMBARDIA.indexOf(prov) >= 0 ? 'Altri comuni lombardi' : 'Fuori regione';
 }
 
+/** Una segnalazione = tutte le foto dello stesso veicolo fatte insieme.
+ *  Stessa targa e foto a meno di 30 minuti l'una dall'altra (oppure inviate insieme, stesso "gruppo") contano come UNA.
+ *  Le foto senza targa restano separate. Restituisce una riga per segnalazione, con il numero di foto in n. */
+const EPISODIO_MIN = 30;
+function episodi(rows) {
+  const per = {}, out = [];
+  rows.forEach(r => { if (!r.targa) out.push(Object.assign({ n: 1 }, r)); else (per[r.targa] = per[r.targa] || []).push(r); });
+  Object.keys(per).forEach(t => {
+    const l = per[t].sort((a, b) => (a.t || a.ric) - (b.t || b.ric));
+    let cur = null, last = 0;
+    l.forEach(r => {
+      const tt = r.t || r.ric;
+      if (cur && ((r.gr && r.gr === cur.gr) || tt - last <= EPISODIO_MIN * 60000)) {
+        cur.n++; last = Math.max(last, tt);
+        if (cur.lat == null && r.lat != null) { cur.lat = r.lat; cur.lng = r.lng; }
+        if (!cur.ind && r.ind) cur.ind = r.ind;
+        if (r.flags) cur.flags = [...new Set((cur.flags || []).concat(r.flags))];
+        if (r.ric > cur.ricUltima) cur.ricUltima = r.ric;
+      } else { cur = Object.assign({ n: 1, ricUltima: r.ric }, r); out.push(cur); last = tt; }
+    });
+  });
+  return out.sort((a, b) => a.ric - b.ric);
+}
+
 function computeAlerts(rows, now) {
+  rows = episodi(rows);
   const out = [], byPlate = {};
   rows.forEach(r => { if (r.targa) (byPlate[r.targa] = byPlate[r.targa] || []).push(r); });
   Object.keys(byPlate).forEach(targa => {
@@ -62,7 +87,8 @@ function computeAlerts(rows, now) {
 
 function computeStats(rows, giorni, names, indice, now) {
   const n = Math.min(Math.max(Number(giorni) || 30, 1), 3650), from = now - n * DAY;
-  rows = rows.filter(r => (r.t || r.ric) >= from);   // periodo contato sulla data della foto
+  const foto = rows.filter(r => (r.t || r.ric) >= from).length;
+  rows = episodi(rows).filter(r => (r.t || r.ric) >= from);   // periodo contato sulla data della foto; una segnalazione per veicolo
   const perDay = {}, heat = Array.from({ length: 7 }, () => Array(24).fill(0));
   const gruppi = { 'Milano': 0, 'Altri comuni lombardi': 0, 'Fuori regione': 0, 'Non indicato': 0 };
   const targhe = {}, membri = {}, flagCount = {};
@@ -79,7 +105,7 @@ function computeStats(rows, giorni, names, indice, now) {
   const days = [];
   for (let i = Math.min(n, 365) - 1; i >= 0; i--) { const k = dayKey(now - i * DAY); days.push({ giorno: k, n: perDay[k] || 0 }); }
   return {
-    giorni: n, totale: rows.length, targhe: Object.keys(targhe).length, ricorrenti: Object.keys(targhe).filter(t => targhe[t] > 3).length,
+    giorni: n, totale: rows.length, foto, targhe: Object.keys(targhe).length, ricorrenti: Object.keys(targhe).filter(t => targhe[t] > 3).length,
     indice: indice.totale, incomplete: indice.incomplete,
     perGiorno: days, orari: heat, comuni: Object.keys(gruppi).map(g => ({ nome: g, n: gruppi[g] })),
     topTarghe: top(targhe, 500), membri: top(membri, 8),
@@ -88,4 +114,4 @@ function computeStats(rows, giorni, names, indice, now) {
     conPosizione: rows.filter(r => r.lat != null).length, conLuogo: rows.filter(r => r.ind).length, conTarga: rows.filter(r => r.targa).length
   };
 }
-if (typeof module !== 'undefined') module.exports = { computeAlerts, computeStats, dayKey, comuneGroup };
+if (typeof module !== 'undefined') module.exports = { computeAlerts, computeStats, dayKey, comuneGroup, episodi };

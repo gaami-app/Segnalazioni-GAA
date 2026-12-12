@@ -382,7 +382,7 @@ async function submitForm() {
   if (big) return toast('Foto ' + (photos.indexOf(big) + 1) + ' troppo grande (max 15 MB)', 'err');
   busy(b, true);
   try {
-    const t0 = Date.now();
+    const t0 = Date.now(), gruppo = photos.length > 1 && crypto.randomUUID ? crypto.randomUUID() : null;
     for (let i = 0; i < photos.length; i++) {
       const p = photos[i], file = p.file, pos = p.pos || cur.pos;
       // la prima foto usa la data del modulo; le altre la propria, se ce l'hanno
@@ -396,7 +396,7 @@ async function submitForm() {
       }
       const id = uid();
       await qAdd({ clientId: id, createdAt: t0 + i, thumb: await smallThumb(file), error: '', payload: {
-        clientId: id, targa, tipoFoto: p.tipo || 'VETTURA', modalita: p.modalita, dataFoto: quando ? quando.toISOString() : '', luogo,
+        clientId: id, gruppo, targa, tipoFoto: p.tipo || 'VETTURA', modalita: p.modalita, dataFoto: quando ? quando.toISOString() : '', luogo,
         lat: pos ? pos.lat : '', lng: pos ? pos.lng : '', nota, flags, veicolo: i === 0 ? veicolo : {},
         originale: { data: original.split(',')[1], mime }, annotata } });
     }
@@ -404,7 +404,7 @@ async function submitForm() {
     formSheet.close();
     if (navigator.vibrate) navigator.vibrate(30);
     const n = photos.length;
-    toast(navigator.onLine ? (n > 1 ? n + ' foto in invio' : 'Segnalazione in invio') : 'Senza rete: le invio appena torna il segnale', 'ok');
+    toast(navigator.onLine ? (n > 1 ? `1 segnalazione con ${n} foto in invio` : 'Segnalazione in invio') : 'Senza rete: le invio appena torna il segnale', 'ok');
     refreshQueuePill(); processQueue();
   } catch (e) { toast(e.message, 'err'); }
   finally { busy(b, false); }
@@ -477,7 +477,7 @@ async function loadInvii(append) {
   if (!append) list.innerHTML = Array.from({ length: 4 }, () => '<div class="skeleton" style="height:76px"></div>').join('');
   try {
     const r = await run('myReports', S.token, S.page);
-    $('#inviiTot').textContent = r.totale ? r.totale + ' in totale' : '';
+    if (!append) $('#inviiTot').textContent = r.totale ? (r.segnalazioni === r.totale ? r.totale + ' segnalazioni' : `${r.segnalazioni} segnalazion${r.segnalazioni === 1 ? 'e' : 'i'} · ${r.totale} foto`) : '';
     const html = r.items.map(it => swipeWrap(it.id, `<button class="item glass" data-id="${esc(it.id)}">
         <div class="thumb" style="${it.thumb ? `background-image:url('${it.thumb}')` : ''}"></div>
         <div class="meta"><div class="pl">${plateHtml(it.targa, 26)} ${!it.targa ? '<span class="tag pend">Da completare</span>' : it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>

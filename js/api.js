@@ -189,7 +189,7 @@ window.API = {
     let mini = null;
     try { mini = `${base}.jpg`; await upload('miniature', mini, await thumbBlob(p.annotata ? b64ToBlob(p.annotata.data, 'image/jpeg') : orig, 480)); } catch (e) { mini = null; }
     const v = p.veicolo || {}, row = {
-      client_id: p.clientId, targa: p.targa || null, tipo_foto: p.tipoFoto || 'VETTURA', modalita: p.modalita,
+      client_id: p.clientId, gruppo: p.gruppo || null, targa: p.targa || null, tipo_foto: p.tipoFoto || 'VETTURA', modalita: p.modalita,
       data_foto: p.dataFoto || null, luogo: p.luogo || null, lat: p.lat === '' ? null : p.lat, lng: p.lng === '' ? null : p.lng,
       nota: p.nota || null, hash, foto_path: `${base}.${ext}`, copia_path: copia, miniatura_path: mini,
       veicolo_proposto: Object.keys(v).length ? { nr_aut: v.autorizzazione, comune: v.comune, sigla: v.provincia ? String(v.provincia).toUpperCase().slice(0, 2) : undefined, modello: v.modello, colore: v.colore, titolare: v.titolare } : null
@@ -209,7 +209,13 @@ window.API = {
       .order('ricevuta', { ascending: false }).range(pg * n, pg * n + n - 1));
     const items = data.map(pubReport);
     await signedThumbs(items);
-    return { totale: count || 0, altre: (count || 0) > (pg + 1) * n, items };
+    // quante segnalazioni (non foto): le foto dello stesso veicolo fatte insieme contano una volta sola
+    let segnalazioni = count || 0;
+    if (pg === 0 && typeof episodi === 'function') {
+      const { data: tutte } = await ok(sb.from('segnalazioni').select('targa,data_foto,ricevuta,gruppo').eq('autore', id).range(0, 9999));
+      segnalazioni = episodi(tutte.map(r => ({ targa: r.targa, ric: Date.parse(r.ricevuta), t: Date.parse(r.data_foto || r.ricevuta), gr: r.gruppo }))).length;
+    }
+    return { totale: count || 0, segnalazioni, altre: (count || 0) > (pg + 1) * n, items };
   },
   async updateMyReport(_t, id, f) {
     const upd = { targa: normPlate(f.targa || '') || null, luogo: (f.luogo || '').trim() || null, nota: f.nota || null };
