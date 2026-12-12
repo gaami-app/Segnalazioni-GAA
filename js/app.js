@@ -359,8 +359,14 @@ async function proponiTarga(files) {
 }
 
 async function submitForm() {
-  const targa = normPlate($('#fTarga').value);
+  let targa = normPlate($('#fTarga').value);
   if (targa && !/^[A-Z0-9]{5,10}$/.test(targa)) return toast('Targa non valida', 'err');
+  if (!targa && !S.editing) {                       // manca la targa: la chiedo prima di inviare
+    const c0 = S.current, n = (c0 && c0.photos && c0.photos.length) || 1;
+    const t = await askTarga(n);
+    if (t === null) return;                         // torna alla segnalazione
+    targa = t; if (t) { $('#fTarga').value = t; if (c0) c0.targaManuale = true; }
+  }
   const flags = getFlags(), b = $('#fSend');
   const dataFoto = $('#fData').value ? new Date($('#fData').value) : null;
 

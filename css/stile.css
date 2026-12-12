@@ -150,3 +150,8 @@ a.btn{color:inherit;text-decoration:none}
 @keyframes zvh{0%,70%{opacity:1}100%{opacity:0}}
 .zoomable{cursor:zoom-in}
 @media (prefers-reduced-motion:reduce){.zv,.zv img{transition:none!important}}
+
+.ask-in{width:100%;height:56px;margin:4px 0 14px;border-radius:14px;border:1px solid rgba(var(--fg),.16);background:#fff;color:#111;text-align:center;font:800 26px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;outline:none}
+.ask-in:focus{border-color:var(--amb,#f6a723);box-shadow:0 0 0 4px rgba(246,167,35,.25)}
+.ask-yes:disabled{opacity:.45}
+.ask-back{display:block;margin:12px auto 0;font-size:14px;color:var(--ink3);text-decoration:underline;background:none}

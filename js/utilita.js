@@ -145,6 +145,30 @@ function askConfirm({ title, text, ok = 'Elimina', no = 'Annulla' }) {
     setTimeout(() => el.querySelector('.ask-no').focus(), 30);
   });
 }
+/** Chiede la targa quando manca. Restituisce la targa scritta, '' per "invia senza targa", null per "torna indietro" */
+function askTarga(n) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `<div class="ask-box"><h3>Manca la targa</h3><p>${n > 1 ? `Scrivi la targa del veicolo delle ${n} foto.` : 'Scrivi la targa del veicolo.'} Senza targa la segnalazione resta "da completare" e non si unisce alle altre dello stesso veicolo.</p>
+      <input class="ask-in" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="AB123CD" aria-label="Targa">
+      <div class="ask-btns"><button type="button" class="ask-no">Invia senza targa</button><button type="button" class="ask-yes">Invia</button></div>
+      <button type="button" class="ask-back">Torna alla segnalazione</button></div>`;
+    const inp = el.querySelector('.ask-in'), yes = el.querySelector('.ask-yes');
+    const done = v => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', key); res(v); };
+    const key = e => { if (e.key === 'Escape') done(null); };
+    const vale = () => { const t = normPlate(inp.value); inp.value = t; yes.disabled = !/^[A-Z0-9]{5,10}$/.test(t); return t; };
+    inp.addEventListener('input', vale);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !yes.disabled) done(vale()); });
+    yes.onclick = () => { const t = vale(); if (!yes.disabled) done(t); };
+    el.querySelector('.ask-no').onclick = () => done('');
+    el.querySelector('.ask-back').onclick = () => done(null);
+    el.onclick = e => { if (e.target === el) done(null); };
+    document.addEventListener('keydown', key);
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+    vale(); setTimeout(() => inp.focus(), 60);
+  });
+}
 function swipeDelete(container, { title, text, onDelete }) {
   const W = 96;
   const rubber = (o, d) => (o * d * 0.55) / (d + 0.55 * Math.abs(o));
