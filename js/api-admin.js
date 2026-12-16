@@ -151,7 +151,7 @@ Object.assign(window.API, {
   async getStats(_t, giorni) {
     const [rows, nm, tot, inc] = await Promise.all([righe(Math.max(Number(giorni) || 30, 30)), nomi(),
       ok(sb.from('veicoli').select('targa', { count: 'exact' }).range(0, 0)),
-      ok(sb.from('veicoli').select('targa', { count: 'exact' }).or('nr_aut.is.null,comune.is.null,modello.is.null,colore.is.null').range(0, 0))]);
+      ok(sb.from('veicoli').select('targa', { count: 'exact' }).or('nr_aut.is.null,nr_aut.eq.,comune.is.null,comune.eq.,modello.is.null,modello.eq.,colore.is.null,colore.eq.').range(0, 0))]);
     return computeStats(rows, giorni, nm, { totale: tot.count || 0, incomplete: inc.count || 0 }, Date.now());
   },
   /** Dettaglio dei riquadri in alto: le segnalazioni degli ultimi 30 giorni (una per veicolo) oppure l'Indice */
@@ -247,7 +247,7 @@ Object.assign(window.API, {
   async reviewIndex() {
     const [senza, inc, err, coda] = await Promise.all([
       ok(sb.from('veicoli').select('targa,cartella_nome').is('cartella_id', null).range(0, 999)),
-      ok(sb.from('veicoli').select('targa,cartella_nome').not('cartella_id', 'is', null).or('nr_aut.is.null,comune.is.null,modello.is.null,colore.is.null').range(0, 999)),
+      ok(sb.from('veicoli').select('targa,cartella_nome').not('cartella_id', 'is', null).or('nr_aut.is.null,nr_aut.eq.,comune.is.null,comune.eq.,modello.is.null,modello.eq.,colore.is.null,colore.eq.').range(0, 999)),
       ok(sb.from('segnalazioni').select('id,targa,errore_drive,ricevuta').not('errore_drive', 'is', null).range(0, 199)),
       ok(sb.from('segnalazioni').select('id', { count: 'exact' }).eq('stato_drive', 'in coda').range(0, 0))]);
     const problemi = [].concat(
