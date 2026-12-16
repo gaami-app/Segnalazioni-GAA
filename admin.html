@@ -7,7 +7,7 @@
 <title>Segnalazioni GAA · Dashboard</title>
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
-<link rel="stylesheet" href="css/stile.css?v=32">
+<link rel="stylesheet" href="css/stile.css?v=33">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
@@ -215,6 +215,51 @@ button.kpi:active{transform:scale(.97)}
 .bar i{display:block;height:100%;width:0;background:var(--amb);transition:width .3s}
 @media (max-width:1100px){.kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid3{grid-template-columns:1fr}.drawer{grid-template-columns:1fr}}
 /* telefono, in verticale e in orizzontale: menu in una striscia in alto che resta sempre visibile */
+/* barra laterale a scomparsa (computer con mouse): stretta con le sole icone, si apre passandoci sopra */
+.ic-out{display:none}
+@media (min-width:761px) and (min-height:521px) and (hover:hover) and (pointer:fine){
+  .dash{grid-template-columns:90px minmax(0,1fr)}
+  .side{z-index:60;width:90px}
+  .side-in{width:68px;padding:20px 10px;overflow-x:hidden;position:relative;isolation:isolate;
+    background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 38%,rgba(120,150,255,.05) 100%),rgba(14,18,34,.42);
+    -webkit-backdrop-filter:blur(26px) saturate(190%);backdrop-filter:blur(26px) saturate(190%);
+    border:1px solid rgba(255,255,255,.10);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(255,255,255,.04),inset 1px 0 0 rgba(255,255,255,.06),0 10px 30px rgba(0,0,0,.25);
+    transition:width .5s cubic-bezier(.3,1.28,.45,1) .05s,box-shadow .4s ease .05s,background .4s ease .05s}
+  /* riflesso del vetro: una luce morbida che scorre sul bordo alto */
+  .side-in::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+    background:radial-gradient(120% 60% at 20% -10%,rgba(255,255,255,.16),transparent 55%),radial-gradient(80% 50% at 110% 110%,rgba(255,207,107,.08),transparent 60%);opacity:.8;transition:opacity .4s ease}
+  .side:hover .side-in,.side:focus-within .side-in{width:250px;transition-delay:.1s;
+    background:linear-gradient(160deg,rgba(255,255,255,.13),rgba(255,255,255,.04) 40%,rgba(120,150,255,.07) 100%),rgba(14,18,34,.55);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 1px 0 0 rgba(255,255,255,.08),0 30px 80px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.06)}
+  .side:hover .side-in::before,.side:focus-within .side-in::before{opacity:1}
+  .nav{transition:background .2s ease,transform 100ms,color .2s ease}
+  .nav:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+  .nav[aria-current="page"]{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 14px rgba(0,0,0,.18)}
+  .brand{padding:2px 4px 20px}
+  .nav{position:relative;padding:11px 15px;white-space:nowrap;overflow:hidden}
+  .nav svg,.brand .mk{flex:none}
+  .lb{white-space:nowrap;opacity:0;transform:translateX(-6px);transition:opacity .16s ease,transform .22s ease}
+  .side:hover .lb,.side:focus-within .lb{opacity:1;transform:none;transition-delay:.2s}
+  .nav .n{transition:none}
+  .nav .n.hot{position:absolute;top:5px;left:28px;margin:0;font-size:10.5px;padding:0 5px;min-width:16px;text-align:center;line-height:16px}
+  .side:hover .nav .n.hot,.side:focus-within .nav .n.hot{position:static;margin-left:auto;font-size:12px;padding:1px 8px;line-height:inherit}
+  .nav .n:not(.hot){opacity:0}.side:hover .nav .n,.side:focus-within .nav .n{opacity:1}
+  .side .foot{padding:6px 0;background:none;white-space:nowrap;overflow:hidden}
+  .side .foot #who{max-height:0;opacity:0;margin:0!important;overflow:hidden;transition:opacity .16s ease}
+  .side:hover .foot,.side:focus-within .foot{padding:12px;background:rgba(var(--fg),.05)}
+  .side:hover .foot #who,.side:focus-within .foot #who{max-height:60px;opacity:1;margin-bottom:8px!important;transition-delay:.2s}
+  .side .foot #logout{display:flex;align-items:center;justify-content:center;gap:8px;padding-left:0;padding-right:0}
+  .side .foot #logout .ic-out{display:block;flex:none}
+  .side .foot #logout .lb{display:none}
+  .side:hover .foot #logout .lb,.side:focus-within .foot #logout .lb{display:inline}
+}
+@media (min-width:761px) and (min-height:521px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
+  .side-in,.lb,.side .foot #who{transition:none!important}
+}
+@media (min-width:761px) and (min-height:521px) and (hover:hover) and (pointer:fine) and (prefers-reduced-transparency:reduce){
+  .side-in,.side:hover .side-in{background:rgb(16,20,36)!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 @media (max-width:760px),(max-height:520px){.dash{grid-template-columns:minmax(0,1fr)}.side{min-width:0}
   .side{position:sticky;top:0;z-index:40;height:auto;padding:calc(env(safe-area-inset-top,0px) + 8px) calc(env(safe-area-inset-right,0px) + 10px) 8px calc(env(safe-area-inset-left,0px) + 10px);background:linear-gradient(var(--bg) 70%,transparent)}
   .side-in{height:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px;gap:4px;border-radius:20px;scrollbar-width:none}
@@ -273,17 +318,17 @@ button.kpi:active{transform:scale(.97)}
 <div class="dash" id="vDash" hidden>
   <aside class="side"><div class="side-in glass-dark keep-dark">
     <div class="brand"><div class="mk glass"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffcf6b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="7" y="10" width="10" height="4" rx="1"/></svg></div>
-      <div><b>GAA Milano</b><small>Segnalazioni</small></div></div>
-    <button class="nav" data-view="Segnalazioni" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Segnalazioni</button>
-    <button class="nav" data-view="Verifica"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Verifica targa</button>
-    <button class="nav" data-view="Multiplo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 21h14"/></svg>Caricamento multiplo</button>
-    <button class="nav" data-view="Analisi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Analisi e avvisi</button>
-    <button class="nav" data-view="Mappa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg>Mappa</button>
-    <button class="nav admin-only" data-view="Notifiche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>Notifiche<span class="n" id="nNotif"></span></button>
-    <button class="nav admin-only" data-view="Utenti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 22 19"/></svg>Utenti<span class="n" id="nUsers"></span></button>
-    <button class="nav admin-only" data-view="Archivio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v13H3zM2 3h20v4H2zM10 12h4"/></svg>Archivio e indice</button>
+      <div class="lb"><b>GAA Milano</b><small>Segnalazioni</small></div></div>
+    <button class="nav" data-view="Segnalazioni" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span class="lb">Segnalazioni</span></button>
+    <button class="nav" data-view="Verifica"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="lb">Verifica targa</span></button>
+    <button class="nav" data-view="Multiplo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 21h14"/></svg><span class="lb">Caricamento multiplo</span></button>
+    <button class="nav" data-view="Analisi"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span class="lb">Analisi e avvisi</span></button>
+    <button class="nav" data-view="Mappa"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg><span class="lb">Mappa</span></button>
+    <button class="nav admin-only" data-view="Notifiche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="lb">Notifiche</span><span class="n" id="nNotif"></span></button>
+    <button class="nav admin-only" data-view="Utenti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 22 19"/></svg><span class="lb">Utenti</span><span class="n" id="nUsers"></span></button>
+    <button class="nav admin-only" data-view="Archivio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v13H3zM2 3h20v4H2zM10 12h4"/></svg><span class="lb">Archivio e indice</span></button>
     <div class="foot"><div id="who" style="margin-bottom:8px"></div>
-      <button class="btn btn-ghost btn-sm" id="logout" style="margin-top:10px;width:100%">Esci</button></div>
+      <button class="btn btn-ghost btn-sm" id="logout" style="margin-top:10px;width:100%" aria-label="Esci"><svg class="ic-out" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg><span class="lb">Esci</span></button></div>
   </div></aside>
 
   <main class="main">
@@ -479,15 +524,15 @@ button.kpi:active{transform:scale(.97)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="config.js?v=32"></script>
-<script src="vendor/supabase.js?v=32"></script>
-<script src="js/utilita.js?v=32"></script>
-<script src="js/ocr.js?v=32"></script>
-<script src="js/calcoli.js?v=32"></script>
-<script src="js/api.js?v=32"></script>
-<script src="js/api-admin.js?v=32"></script>
-<script src="js/grafici.js?v=32"></script>
-<script src="js/anima.js?v=32"></script>
-<script src="js/admin.js?v=32"></script>
+<script src="config.js?v=33"></script>
+<script src="vendor/supabase.js?v=33"></script>
+<script src="js/utilita.js?v=33"></script>
+<script src="js/ocr.js?v=33"></script>
+<script src="js/calcoli.js?v=33"></script>
+<script src="js/api.js?v=33"></script>
+<script src="js/api-admin.js?v=33"></script>
+<script src="js/grafici.js?v=33"></script>
+<script src="js/anima.js?v=33"></script>
+<script src="js/admin.js?v=33"></script>
 </body>
 </html>
