@@ -41,7 +41,7 @@ function start(me) {
   $$('.nav').forEach(n => n.onclick = () => openView(n.dataset.view));
   if (avviata) { loadKpis(); loadReports(false); loadBadges(); return; }
   avviata = true;
-  bindFilters(); bindDrawer(); bindVerifica(); bindMulti(); bindNotif(); bindUsers(); bindArchive();
+  bindFilters(); bindElenco(); bindDrawer(); bindVerifica(); bindMulti(); bindNotif(); bindUsers(); bindArchive();
   T('filterOptions').then(o => {
     o.operatori.forEach(x => $('#fOp').insertAdjacentHTML('beforeend', `<option value="${esc(x.email)}">${esc(x.nome)}</option>`));
     o.modalita.forEach(x => $('#fMod').insertAdjacentHTML('beforeend', `<option>${esc(x)}</option>`));
@@ -52,7 +52,7 @@ function start(me) {
 
 function openView(v) {
   $$('.nav').forEach(n => n.dataset.view === v ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
-  ['Segnalazioni', 'Verifica', 'Multiplo', 'Analisi', 'Mappa', 'Notifiche', 'Utenti', 'Archivio'].forEach(x => ($('#v' + x).hidden = x !== v));
+  ['Segnalazioni', 'Elenco', 'Verifica', 'Multiplo', 'Analisi', 'Mappa', 'Notifiche', 'Utenti', 'Archivio'].forEach(x => ($('#v' + x).hidden = x !== v));
   window.scrollTo(0, 0);
   if (v !== 'Analisi') entraInSequenza($('#v' + v));
   ({ Mappa: loadMap, Analisi: loadAnalisi, Notifiche: loadNotif, Utenti: loadUsers, Archivio: loadArchive, Verifica: loadStale })[v]?.();
@@ -82,7 +82,8 @@ async function loadKpis() {
     const prima = $$('#kpis .v').map(e => Number(e.dataset.n) || 0);
     $('#kpis').innerHTML = [['Segnalazioni', s.totale, s.foto && s.foto !== s.totale ? `ultimi 30 giorni · ${s.foto} foto` : 'ultimi 30 giorni'], ['Targhe segnalate', s.targhe, `${s.ricorrenti} più di 3 volte`],
       ['Targhe nell\'Indice', s.indice, `${s.incomplete} con dati incompleti`], ['Senza targa', s.senzaTarga, 'da completare']]
-      .map(k => `<div class="kpi glass"><div class="l">${k[0]}</div><div class="v" data-n="${Number(k[1]) || 0}">0</div><div class="s">${k[2]}</div></div>`).join('');
+      .map((k, i) => `<button class="kpi glass" data-k="${['seg', 'targhe', 'indice', 'senza'][i]}"><div class="l">${k[0]}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></div><div class="v" data-n="${Number(k[1]) || 0}">0</div><div class="s">${k[2]}</div></button>`).join('');
+    $$('#kpis .kpi').forEach(b => b.onclick = () => apriElenco(b.dataset.k));
     $$('#kpis .v').forEach((e, i) => { if (prima.length) { e.dataset.ora = prima[i] || 0; e.textContent = (prima[i] || 0).toLocaleString('it-IT'); } });
     contaSu($('#kpis'));
   } catch (e) { fail(e); }
@@ -109,6 +110,70 @@ async function loadReports(append) {
     swipeDelete(box, { title: 'Eliminare la segnalazione?', text: 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive dell\'account GAA (recuperabile per 30 giorni). L\'operazione resta registrata nelle Notifiche.',
       onDelete: id => T('deleteReport', id) });
   } catch (e) { box.innerHTML = ''; fail(e); }
+}
+/* ---------------------------------------------------------------- dettaglio dei riquadri in alto */
+const EL = { tipo: '', dati: [] };
+function bindElenco() {
+  $('#elBack').onclick = () => openView('Segnalazioni');
+  ['elQ', 'elInc', 'elRic'].forEach(id => $('#' + id).addEventListener('input', disegnaElenco));
+}
+async function apriElenco(tipo) {
+  EL.tipo = tipo; EL.dati = [];
+  const tit = { seg: 'Segnalazioni', targhe: 'Targhe segnalate', indice: 'Targhe nell\'Indice', senza: 'Senza targa' }[tipo];
+  $('#elTit').firstChild.textContent = tit; $('#elSub').textContent = 'Carico…';
+  $('#elQ').value = ''; $('#elInc').checked = false; $('#elRic').checked = false;
+  $('#elIncW').hidden = tipo !== 'indice'; $('#elRicW').hidden = tipo !== 'targhe';
+  openView('Elenco');
+  $$('.nav').forEach(n => n.dataset.view === 'Segnalazioni' ? n.setAttribute('aria-current', 'page') : n.removeAttribute('aria-current'));
+  $('#elHead').innerHTML = ''; $('#elRows').innerHTML = Array.from({ length: 6 }, () => '<div class="skeleton" style="height:60px;margin:4px 0"></div>').join('');
+  try {
+    const d = await T('kpiDettaglio', tipo === 'indice' ? 'indice' : 'seg');
+    if (EL.tipo !== tipo) return;
+    if (tipo === 'targhe') {
+      const per = {};
+      d.filter(x => x.targa).forEach(x => { const p = per[x.targa] = per[x.targa] || { targa: x.targa, volte: 0, foto: 0, ultima: x }; p.volte++; p.foto += x.foto; });
+      EL.dati = Object.values(per).sort((a, b) => b.volte - a.volte || String(b.ultima.ricevuta).localeCompare(String(a.ultima.ricevuta)));
+    } else EL.dati = tipo === 'seg' ? d : tipo === 'senza' ? d.filter(x => !x.targa) : d;
+    disegnaElenco();
+  } catch (e) { $('#elRows').innerHTML = ''; $('#elSub').textContent = ''; fail(e); }
+}
+function disegnaElenco() {
+  const tipo = EL.tipo, q = $('#elQ').value.trim().toUpperCase(), qt = q.replace(/[^A-Z0-9]/g, '');
+  const cerca = (...campi) => !q || campi.some(c => c && (String(c).toUpperCase().includes(q) || (qt && String(c).toUpperCase().replace(/[^A-Z0-9]/g, '').includes(qt))));
+  let l = EL.dati, html = '', sub = '';
+  if (tipo === 'indice') {
+    l = l.filter(v => (!$('#elInc').checked || v.incompleta) && cerca(v.targa, v.comune, v.modello, v.colore, v.titolare, v.nrAut));
+    $('#elHead').className = 'rows-head ix'; $('#elHead').innerHTML = '<span>Targa</span><span>Autorizzazione · comune</span><span>Modello · colore</span><span></span>';
+    html = l.map(v => `<button class="row ix" data-plate="${esc(v.targa)}"><div>${plateHtml(v.targa, 22)}</div>
+      <div style="min-width:0"><div class="c" style="color:var(--ink)">${esc([v.nrAut ? 'N.' + v.nrAut : '', v.comune ? v.comune + (v.sigla ? ' (' + v.sigla + ')' : '') : ''].filter(Boolean).join(' ') || '—')}</div>${v.titolare ? `<div class="s">${esc(v.titolare)}</div>` : ''}</div>
+      <div class="c">${esc([v.modello, v.colore].filter(Boolean).join(' ') || '—')}</div>
+      <div style="text-align:right">${v.incompleta ? '<span class="tag rep">Incompleta</span>' : ''}</div></button>`).join('');
+    sub = `${l.length} targhe` + ($('#elInc').checked ? ' con dati incompleti' : '') + ' · tocca una targa per aprire la scheda';
+  } else if (tipo === 'targhe') {
+    l = l.filter(p => (!$('#elRic').checked || p.volte > 3) && cerca(p.targa, p.ultima.luogo, p.ultima.nome));
+    $('#elHead').className = 'rows-head tg'; $('#elHead').innerHTML = '<span></span><span>Targa · ultimo luogo</span><span>Ultimo operatore</span><span>Ultima foto</span><span style="text-align:right">Volte</span>';
+    html = l.map(p => `<button class="row tg" data-plate="${esc(p.targa)}" data-id="${esc(p.ultima.id)}"><div class="thumb" data-thumb="${esc(thumbKey(p.ultima))}"></div>
+      <div style="min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">${plateHtml(p.targa, 26)}${p.volte > 3 ? '<span class="tag rep">più di 3 volte</span>' : ''}</div><div class="s">${esc(p.ultima.luogo || 'Luogo non indicato')}</div></div>
+      <div class="c" style="color:var(--ink)">${esc(p.ultima.nome)}</div>
+      <div class="c">${esc(p.ultima.dataFoto ? fmtDate(p.ultima.dataFoto) : '—')}</div>
+      <div class="t" style="font:700 20px/1 -apple-system,sans-serif;color:var(--ink)">${p.volte}<div class="faint" style="font-size:11.5px;font-weight:500;margin-top:4px">${p.foto} foto</div></div></button>`).join('');
+    sub = `${l.length} targhe negli ultimi 30 giorni · una segnalazione per veicolo`;
+  } else {
+    l = l.filter(it => cerca(it.targa, it.luogo, it.nome, it.modalita));
+    $('#elHead').className = 'rows-head'; $('#elHead').innerHTML = '<span></span><span>Targa · luogo</span><span>Operatore · modo</span><span>Data foto</span><span style="text-align:right">Ricevuta</span>';
+    html = l.map(it => `<button class="row" data-plate="${esc(it.targa)}" data-id="${esc(it.id)}"><div class="thumb" data-thumb="${esc(thumbKey(it))}"></div>
+      <div style="min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">${it.targa ? plateHtml(it.targa, 26) : '<b>Senza targa</b>'}${it.foto > 1 ? `<span class="tag imp">${it.foto} foto</span>` : ''}</div>
+        <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
+      <div style="min-width:0"><div class="c" style="color:var(--ink)">${esc(it.nome)}</div><div class="s">${esc(it.modalita || '—')}</div></div>
+      <div class="c">${esc(it.dataFoto ? fmtDate(it.dataFoto) : '—')}</div>
+      <div class="t">${esc(fmtDate(it.ricevuta))}<div class="faint">${esc(ago(it.ricevuta))}</div></div></button>`).join('');
+    const foto = l.reduce((a, it) => a + (it.foto || 1), 0);
+    sub = `${l.length} ${l.length === 1 ? 'segnalazione' : 'segnalazioni'} negli ultimi 30 giorni · ${foto} foto` + (tipo === 'senza' ? ' · si completano da "I miei invii" di chi le ha inviate' : '');
+  }
+  $('#elSub').textContent = sub;
+  $('#elRows').innerHTML = html || '<div class="faint" style="padding:30px;text-align:center">Nessuna voce</div>';
+  $$('.row', $('#elRows')).forEach(b => b.onclick = () => b.dataset.plate ? openPlate(b.dataset.plate, b.dataset.id) : toast('Segnalazione senza targa: si completa da "I miei invii" di chi l\'ha inviata'));
+  fillThumbs($('#elRows'));
 }
 /** Anteprima: quella piccola salvata in Supabase, altrimenti (foto storiche) quella di Drive */
 function thumbKey(it) { return it.miniatura ? 'm:' + it.miniatura : (it.idCopia || it.idFoto) ? 'd:' + (it.idCopia || it.idFoto) : ''; }

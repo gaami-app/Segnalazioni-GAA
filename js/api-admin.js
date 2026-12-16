@@ -154,6 +154,26 @@ Object.assign(window.API, {
       ok(sb.from('veicoli').select('targa', { count: 'exact' }).or('nr_aut.is.null,comune.is.null,modello.is.null,colore.is.null').range(0, 0))]);
     return computeStats(rows, giorni, nm, { totale: tot.count || 0, incomplete: inc.count || 0 }, Date.now());
   },
+  /** Dettaglio dei riquadri in alto: le segnalazioni degli ultimi 30 giorni (una per veicolo) oppure l'Indice */
+  async kpiDettaglio(_t, tipo) {
+    if (tipo === 'indice') {
+      const out = [];
+      for (let from = 0; ; from += 1000) {
+        const { data } = await ok(sb.from('veicoli').select('targa,nr_aut,comune,sigla,modello,colore,titolare').order('targa').range(from, from + 999));
+        out.push(...data); if (data.length < 1000) break;
+      }
+      return out.map(v => ({ targa: v.targa, nrAut: v.nr_aut || '', comune: v.comune || '', sigla: v.sigla || '', modello: v.modello || '', colore: v.colore || '', titolare: v.titolare || '',
+        incompleta: !v.nr_aut || !v.comune || !v.modello || !v.colore }));
+    }
+    const da = new Date(Date.now() - 30 * 864e5).toISOString(), tutte = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await ok(sb.from('segnalazioni').select('*').or(`data_foto.gte.${da},ricevuta.gte.${da}`).order('ricevuta').order('id').range(from, from + 999));
+      tutte.push(...data.filter(r => (r.data_foto || r.ricevuta) >= da)); if (data.length < 1000) break;
+    }
+    const nm = await nomi();
+    const ep = episodi(tutte.map(r => ({ r, targa: r.targa, gr: r.gruppo, t: Date.parse(r.data_foto || r.ricevuta), ric: Date.parse(r.ricevuta) })));
+    return ep.sort((a, b) => b.ric - a.ric).map(e => Object.assign(pubReport(e.r), { nome: nm[e.r.autore_email] || e.r.autore_email || '—', foto: e.n }));
+  },
   async getAlerts() { return computeAlerts(await righe(120), Date.now()); },
   async mapPoints(_t, giorni) {
     const da = new Date(Date.now() - (Number(giorni) || 30) * 864e5).toISOString(), pts = [];
