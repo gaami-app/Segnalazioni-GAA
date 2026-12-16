@@ -108,10 +108,11 @@ Object.assign(window.API, {
       ok(sb.from('allegati').select('*').eq('targa', targa).order('creato', { ascending: false }))]);
     const nm = await nomi(), seg = s.data.map(r => Object.assign(pubReport(r), { nome: nm[r.autore_email] || r.autore_email || '—' }));
     const when = r => r.dataFoto || r.ricevuta, mesi = {};
-    seg.forEach(r => { const k = String(when(r)).slice(0, 7); mesi[k] = (mesi[k] || 0) + 1; });
+    const ep = episodi(s.data.map(r => ({ targa: r.targa, gr: r.gruppo, t: Date.parse(r.data_foto || r.ricevuta), ric: Date.parse(r.ricevuta) })));
+    ep.forEach(e => { const k = new Date(e.t).toISOString().slice(0, 7); mesi[k] = (mesi[k] || 0) + 1; });
     const vv = v.data, veicolo = vv ? { autorizzazione: vv.nr_aut || '', comune: vv.comune || '', provincia: vv.sigla || '', modello: vv.modello || '',
       colore: vv.colore || '', titolare: vv.titolare || '', note: vv.note || '', nomeCartella: vv.cartella_nome || '' } : null;
-    return { targa, veicolo, segnalazioni: seg, giorni: new Set(seg.map(r => dayKey(Date.parse(when(r))))).size,
+    return { targa, veicolo, segnalazioni: seg, volte: ep.length, giorni: new Set(seg.map(r => dayKey(Date.parse(when(r))))).size,
       prima: seg.length ? when(seg[0]) : '', ultima: seg.length ? when(seg[seg.length - 1]) : '',
       mesi: Object.keys(mesi).sort().map(k => ({ mese: k, n: mesi[k] })),
       cartellaLink: vv && vv.cartella_id ? 'https://drive.google.com/drive/folders/' + vv.cartella_id : '',
