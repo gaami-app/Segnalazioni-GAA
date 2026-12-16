@@ -593,7 +593,7 @@ function bindMenu() {
     } catch (e) { if (!sessionError(e)) toast(e.message, 'err'); }
     finally { busy(b, false, 'Salva la nuova password'); }
   };
-  $('#mLogout').onclick = async () => {
+  $('#mColore').onclick = scegliColore; $('#mLogout').onclick = async () => {
     const pending = (await qAll()).length;
     if (pending && !confirm(`Hai ${pending} foto non ancora inviate. Resteranno sul telefono e partiranno al prossimo accesso. Uscire?`)) return;
     run('logout').catch(() => {});

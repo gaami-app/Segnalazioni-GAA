@@ -7,7 +7,9 @@
 <title>Segnalazioni GAA · Dashboard</title>
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
-<link rel="stylesheet" href="css/stile.css?v=34">
+<script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
+<link rel="stylesheet" href="css/stile.css?v=36">
+<link rel="stylesheet" href="css/temi.css?v=36">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
@@ -249,10 +251,10 @@ button.kpi:active{transform:scale(.97)}
   .side .foot #who{max-height:0;opacity:0;margin:0!important;overflow:hidden;transition:opacity .16s ease}
   .side:hover .foot,.side:focus-within .foot{padding:12px;background:rgba(var(--fg),.05)}
   .side:hover .foot #who,.side:focus-within .foot #who{max-height:60px;opacity:1;margin-bottom:8px!important;transition-delay:.2s}
-  .side .foot #logout{display:flex;align-items:center;justify-content:center;gap:8px;padding-left:0;padding-right:0}
-  .side .foot #logout .ic-out{display:block;flex:none}
-  .side .foot #logout .lb{display:none}
-  .side:hover .foot #logout .lb,.side:focus-within .foot #logout .lb{display:inline}
+  .side .foot #colore,.side .foot #logout{display:flex;align-items:center;justify-content:center;gap:8px;padding-left:0;padding-right:0}
+  .side .foot #logout .ic-out,.side .foot #colore .ic-out{display:block;flex:none}
+  .side .foot #logout .lb,.side .foot #colore .lb{display:none}
+  .side:hover .foot #logout .lb,.side:focus-within .foot #logout .lb,.side:hover .foot #colore .lb,.side:focus-within .foot #colore .lb{display:inline}
 }
 @media (min-width:761px) and (min-height:521px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:reduce){
   .side-in,.lb,.side .foot #who{transition:none!important}
@@ -265,7 +267,7 @@ button.kpi:active{transform:scale(.97)}
   .side-in{height:auto;flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:6px;gap:4px;border-radius:20px;scrollbar-width:none}
   .side-in::-webkit-scrollbar{display:none}
   .nav{width:auto;white-space:nowrap;flex:none;padding:10px 12px}.brand{display:none}
-  .side .foot{display:flex;flex:none;margin:0;padding:0 4px;background:none;align-items:center}.side .foot #who{display:none}.side .foot #logout{margin:0!important;width:auto!important;white-space:nowrap}
+  .side .foot{display:flex;flex:none;margin:0;padding:0 4px;background:none;align-items:center}.side .foot #who{display:none}.side .foot #logout,.side .foot #colore{margin:0!important;width:auto!important;white-space:nowrap}
   .main{padding:12px calc(env(safe-area-inset-right,0px) + 14px) calc(env(safe-area-inset-bottom,0px) + 30px) calc(env(safe-area-inset-left,0px) + 14px)}
   .head h1{font-size:24px}
   .row,.rows-head{grid-template-columns:64px 1fr 80px}.row>:nth-child(3),.rows-head>:nth-child(3),.row>:nth-child(4),.rows-head>:nth-child(4){display:none}
@@ -328,6 +330,7 @@ button.kpi:active{transform:scale(.97)}
     <button class="nav admin-only" data-view="Utenti"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 22 19"/></svg><span class="lb">Utenti</span><span class="n" id="nUsers"></span></button>
     <button class="nav admin-only" data-view="Archivio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18v13H3zM2 3h20v4H2zM10 12h4"/></svg><span class="lb">Archivio e indice</span></button>
     <div class="foot"><div id="who" style="margin-bottom:8px"></div>
+      <button class="btn btn-ghost btn-sm" id="colore" style="margin-top:10px;width:100%" aria-label="Colore dell'app"><svg class="ic-out" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.3-4-7.7-9-7.7z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg><span class="lb">Colore</span></button>
       <button class="btn btn-ghost btn-sm" id="logout" style="margin-top:10px;width:100%" aria-label="Esci"><svg class="ic-out" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4"/></svg><span class="lb">Esci</span></button></div>
   </div></aside>
 
@@ -525,15 +528,15 @@ button.kpi:active{transform:scale(.97)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="config.js?v=34"></script>
-<script src="vendor/supabase.js?v=34"></script>
-<script src="js/utilita.js?v=34"></script>
-<script src="js/ocr.js?v=34"></script>
-<script src="js/calcoli.js?v=34"></script>
-<script src="js/api.js?v=34"></script>
-<script src="js/api-admin.js?v=34"></script>
-<script src="js/grafici.js?v=34"></script>
-<script src="js/anima.js?v=34"></script>
-<script src="js/admin.js?v=34"></script>
+<script src="config.js?v=36"></script>
+<script src="vendor/supabase.js?v=36"></script>
+<script src="js/utilita.js?v=36"></script>
+<script src="js/ocr.js?v=36"></script>
+<script src="js/calcoli.js?v=36"></script>
+<script src="js/api.js?v=36"></script>
+<script src="js/api-admin.js?v=36"></script>
+<script src="js/grafici.js?v=36"></script>
+<script src="js/anima.js?v=36"></script>
+<script src="js/admin.js?v=36"></script>
 </body>
 </html>

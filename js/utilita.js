@@ -321,3 +321,47 @@ async function confermaElimina(chi) {
   if (!(await askConfirm({ title: 'Eliminare la segnalazione?', text: (chi ? chi + ' · ' : '') + 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive (recuperabile per 30 giorni).' }))) return false;
   return askConfirm({ title: 'Sei sicuro?', text: 'Confermi l\'eliminazione? L\'operazione resta registrata nelle notifiche.', ok: 'Sì, elimina' });
 }
+
+/* ---------------------------------------------------------------- colore dell'app (resta scelto anche dopo il riavvio) */
+const TEMI = [
+  { id: 'blu', nome: 'Blu scuro', c1: '#0a1328', c2: '#f6a723', meta: '#070b14' },
+  { id: 'bianco', nome: 'Bianco', c1: '#f3f5f9', c2: '#f2a01b', meta: '#f3f5f9' },
+  { id: 'giallino', nome: 'Giallino', c1: '#fbf5e3', c2: '#ffcf6b', meta: '#fbf5e3' },
+  { id: 'ardesia', nome: 'Ardesia', c1: '#eef1f5', c2: '#3b7bf0', meta: '#eef1f5' },
+  { id: 'cielo', nome: 'Cielo', c1: '#edf5fb', c2: '#2b9ae0', meta: '#edf5fb' },
+  { id: 'salvia', nome: 'Salvia', c1: '#eef3ef', c2: '#3aa168', meta: '#eef3ef' },
+  { id: 'sabbia', nome: 'Sabbia', c1: '#f4f1ec', c2: '#c98a2e', meta: '#f4f1ec' }];
+function coloreAttuale() { try { return localStorage.getItem('gaa-colore') || 'blu'; } catch (e) { return 'blu'; } }
+function applicaColore(id) {
+  const t = TEMI.find(x => x.id === id) || TEMI[0], h = document.documentElement;
+  if (t.id === 'blu') { delete h.dataset.tema; delete h.dataset.colore; } else { h.dataset.tema = 'chiaro'; h.dataset.colore = t.id; }
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', t.meta);
+  try { localStorage.setItem('gaa-colore', t.id); } catch (e) { /* senza memoria vale solo per questa volta */ }
+}
+function luceAttuale() { try { return +(localStorage.getItem('gaa-luce') || 100); } catch (e) { return 100; } }
+/** Luminosità dal 60 al 100%: un velo scuro sopra tutta la pagina, che non blocca i tocchi */
+function applicaLuce(v) {
+  v = Math.max(60, Math.min(100, +v || 100));
+  document.documentElement.style.setProperty('--velo', String((100 - v) / 100));
+  try { localStorage.setItem('gaa-luce', String(v)); } catch (e) { /* niente */ }
+}
+function scegliColore() {
+  const el = document.createElement('div');
+  el.className = 'ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="ask-box ask-colore" style="width:min(420px,100%)"><h3>Colore e luminosità</h3><p>Restano quelli scelti anche quando riapri l'app, su questo telefono o computer.</p><div class="temi"></div>
+    <label class="luce"><span>Luminosità <b></b></span><input type="range" min="60" max="100" step="5" aria-label="Luminosità"></label>
+    <div class="ask-btns"><button type="button" class="ask-yes">Fatto</button></div></div>`;
+  const r = el.querySelector('.luce input'), lb = el.querySelector('.luce b');
+  r.value = luceAttuale(); lb.textContent = r.value + '%';
+  r.oninput = () => { applicaLuce(+r.value); lb.textContent = r.value + '%'; };
+  const box = el.querySelector('.temi');
+  const disegna = () => { const cur = coloreAttuale(); box.innerHTML = TEMI.map(t => `<button type="button" data-t="${t.id}" aria-pressed="${t.id === cur}"><span class="cam" style="background:${t.c1};--c2:${t.c2}"></span>${t.nome}</button>`).join(''); };
+  disegna();
+  box.onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; applicaColore(b.dataset.t); disegna(); };
+  const done = () => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', key); };
+  const key = e => { if (e.key === 'Escape') done(); };
+  el.onclick = e => { if (e.target === el) done(); };
+  el.querySelector('.ask-yes').onclick = done;
+  document.addEventListener('keydown', key);
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+}

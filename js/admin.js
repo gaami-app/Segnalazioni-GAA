@@ -9,6 +9,7 @@ function deviceId() { let d = store('device'); if (!d) { d = 'dev-' + Date.now()
 document.addEventListener('DOMContentLoaded', () => {
   $('#lGo').onclick = doLogin;
   $('#lPw').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  $('#colore').onclick = scegliColore;
   $('#logout').onclick = () => { T('logout').catch(() => {}); D.token = null; showLogin(); };
   (async () => {
     const { data } = await sb.auth.getSession();
