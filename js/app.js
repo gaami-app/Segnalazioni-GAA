@@ -368,7 +368,17 @@ async function submitForm() {
     targa = t; if (t) { $('#fTarga').value = t; if (c0) c0.targaManuale = true; }
   }
   const flags = getFlags(), b = $('#fSend');
-  const dataFoto = $('#fData').value ? new Date($('#fData').value) : null;
+  let dataFoto = $('#fData').value ? new Date($('#fData').value) : null;
+  if (!S.editing && S.current) {
+    // foto caricate: la data è quella della foto (timbro, poi file); se non c'è la chiedo. Mai la data di caricamento.
+    const ph = S.current.photos || [], senza = ph.filter(p => p.modalita !== 'Fotocamera app' && !(p.primo ? dataFoto : p.when || dataFoto));
+    if (senza.length) {
+      const d = await askData(senza.length);
+      if (!d) return;
+      dataFoto = dataFoto || d; if (!$('#fData').value) $('#fData').value = toLocalInput(d);
+      senza.forEach(p => { if (!p.primo && !p.when) p.when = d; });
+    }
+  }
 
   if (S.editing) {
     busy(b, true);

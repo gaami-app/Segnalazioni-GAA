@@ -147,7 +147,7 @@ async function openPlate(targa, selId) {
     $('#pSummary').innerHTML = n ? `Segnalata <b style="color:var(--ink)">${n} ${n === 1 ? 'volta' : 'volte'}</b> in ${p.giorni} ${p.giorni === 1 ? 'giorno' : 'giorni'} · prima ${esc(fmtDate(p.prima))} · ultima ${esc(fmtDate(p.ultima))}
       <div style="margin-top:6px">${p.mesi.map(m => `<span class="tag imp" style="margin:2px">${esc(m.mese.slice(5))}/${esc(m.mese.slice(2, 4))} · ${m.n}</span>`).join('')}</div>` : 'Nessuna segnalazione registrata nell\'app per questa targa: guarda i file nella cartella.';
     renderVehBox();
-    $('#strip').innerHTML = p.segnalazioni.map((s, i) => `<button aria-pressed="${i === D.sel}" data-i="${i}"><div class="thumb" data-thumb="${esc(thumbKey(s))}"></div><small>${esc(fmtDate(s.dataFoto || s.ricevuta))}</small></button>`).join('');
+    $('#strip').innerHTML = p.segnalazioni.map((s, i) => `<button aria-pressed="${i === D.sel}" data-i="${i}"><div class="thumb" data-thumb="${esc(thumbKey(s))}"></div><small>${esc(fmtDate(s.dataFoto || s.ricevuta))}</small>${!s.mese && s.statoDrive !== 'in coda' ? '<small class="st-arch">Archivio storico</small>' : ''}</button>`).join('');
     $$('#strip button').forEach(b => b.onclick = () => { D.sel = +b.dataset.i; $$('#strip button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderSel(); });
     fillThumbs($('#strip')); renderAtt(); renderSel();
     T('plateFiles', targa).then(fs => {
@@ -202,7 +202,7 @@ function renderSel() {
   };
   if (!s) { $('#bigPhoto').innerHTML = '<span class="faint">Nessuna foto registrata nell\'app</span>'; return; }
   const fl = Object.keys(FL).filter(k => s[k]).map(k => FL[k]).concat(s.segnalaOggi ? ['Segnala oggi'] : []).join(', ');
-  $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
+  $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Dove si trova', s.mese ? 'Segnalazioni ' + s.mese : s.statoDrive === 'in coda' ? 'In arrivo su Drive' : 'Archivio storico'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
     ['Osservato', fl || '—'], ['Tipo foto', s.tipoFoto], ['Inviata da', s.nome], ['Modo', s.modalita || '—'], ['File', s.nomeFoto || '—']]
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   $('#eTarga').value = s.targa; $('#eLuogo').value = s.luogo; $('#eNota').value = s.nota; $('#eData').value = toLocalInput(s.dataFoto ? new Date(s.dataFoto) : null); $('#eData').dataset.orig = $('#eData').value;
@@ -631,6 +631,7 @@ function bindArchive() {
   $('#moveAll').onclick = lav('riordina_archivio', 'Spostare dentro ARCHIVIO STORICO tutte le cartelle delle targhe che stanno altrove?');
   $('#renAll').onclick = lav('rinomina_tutte', 'Rinominare tutte le cartelle con la regola GAA (TARGA - NR.AUT COMUNE (SIGLA) - MODELLO COLORE - TITOLARE)?');
   $('#impDb').onclick = lav('importa_database', 'Portare nella nuova app le targhe, le cartelle e le segnalazioni del vecchio foglio "Database APP GAA"? Poi le foto rimaste nelle cartelle diventano segnalazioni storiche. Non tocca né il foglio né i file su Drive e non crea doppioni. Ci vuole qualche minuto: puoi chiudere la pagina.');
+  $('#countDrive').onclick = lav('conta_archivio', 'Contare i file in ARCHIVIO STORICO? Conta cartelle, foto, copie "CON DATA" e altri file, e quante foto non sono nell\'app. Non tocca niente. Ci vogliono pochi minuti.');
   $('#readStamps').onclick = lav('leggi_timbri', 'Leggere il timbro sovrimpresso sulle foto storiche senza posizione? Ne ricavo luogo, data (se mancava) e il punto sulla mappa dall\'indirizzo. Le foto non vengono toccate. Ci vuole circa un\'ora per 2.000 foto: puoi chiudere la pagina.');
   $('#impHist').onclick = lav('importa_storico', 'Trasformare le foto già presenti nelle cartelle delle targhe in segnalazioni storiche? Non tocca i file su Drive e non crea doppioni.');
   setInterval(() => { if (!$('#vArchivio').hidden) loadArchive(); }, 15000);
@@ -649,15 +650,15 @@ async function review() {
     $$('[data-openp]').forEach(b => b.onclick = () => openPlate(b.closest('.issue').dataset.t));
   } catch (e) { $('#revInfo').textContent = ''; fail(e); }
 }
-const NOMI_LAVORI = { leggi_timbri: 'Lettura timbri', importa_database: 'Importazione dal vecchio database', importa_storico: 'Importazione storico', riordina_archivio: 'Riordino in Archivio Storico', rinomina_tutte: 'Rinomina cartelle',
+const NOMI_LAVORI = { conta_archivio: 'Conteggio file su Drive', leggi_timbri: 'Lettura timbri', importa_database: 'Importazione dal vecchio database', importa_storico: 'Importazione storico', riordina_archivio: 'Riordino in Archivio Storico', rinomina_tutte: 'Rinomina cartelle',
   crea_cartella: 'Crea cartella', rinomina_cartella: 'Rinomina cartella', sposta_segnalazione: 'Sposta foto', cestina: 'Cestino', togli_in_arrivo: 'Pulizia' };
 async function loadArchive() {
   try {
     const m = await T('migrationStatus');
-    const grossi = m.lavori.filter(j => ['leggi_timbri', 'importa_database', 'importa_storico', 'riordina_archivio', 'rinomina_tutte'].includes(j.tipo)).slice(0, 10);
+    const grossi = m.lavori.filter(j => ['conta_archivio', 'leggi_timbri', 'importa_database', 'importa_storico', 'riordina_archivio', 'rinomina_tutte'].includes(j.tipo)).slice(0, 10);
     const errori = m.lavori.filter(j => j.stato === 'errore');
     $('#migOut').innerHTML = `<div style="color:var(--ink)">Ultimi ${m.totale} lavori · ${Object.keys(m.perStato).map(k => `${esc(k)}: <b>${m.perStato[k]}</b>`).join(' · ') || 'nessuno'}</div>` +
-      (grossi.length ? `<div class="hist" style="margin-top:8px">${grossi.map(j => `<div>${esc(NOMI_LAVORI[j.tipo] || j.tipo)} · <b>${esc(j.stato)}</b>${j.dati && j.dati.dopo ? ' · arrivato a ' + esc(prettyPlate(j.dati.dopo)) : ''}${j.dati && j.dati.importate ? ' · ' + j.dati.importate + ' foto importate' : ''}${j.tipo === 'leggi_timbri' && j.dati ? ' · ' + [j.dati.lette ? j.dati.lette + ' timbri letti' : '', j.dati.posizioni ? j.dati.posizioni + ' messe sulla mappa' : '', j.dati.illeggibili ? j.dati.illeggibili + ' illeggibili' : '', j.dati.attesa && j.stato === 'da fare' ? 'in pausa per il limite giornaliero delle mappe, riprende da solo' : ''].filter(Boolean).join(' · ') : ''}${j.tipo === 'importa_database' && j.dati ? ' · ' + [j.stato === 'da fare' && j.dati.fase ? 'fase: ' + ({ indice: 'Indice', cartelle: 'cartelle', log: 'segnalazioni', storico: 'fine' }[j.dati.fase] || j.dati.fase) : '', j.dati.veicoli ? j.dati.veicoli + ' targhe' : '', j.dati.cartelle ? j.dati.cartelle + ' cartelle' : '', j.dati.segnalazioni ? j.dati.segnalazioni + ' segnalazioni' : ''].filter(Boolean).join(' · ') : ''} · ${esc(fmtDate(j.creato))}</div>`).join('')}</div>` : '') +
+      (grossi.length ? `<div class="hist" style="margin-top:8px">${grossi.map(j => `<div>${esc(NOMI_LAVORI[j.tipo] || j.tipo)} · <b>${esc(j.stato)}</b>${j.dati && j.dati.dopo ? ' · arrivato a ' + esc(prettyPlate(j.dati.dopo)) : ''}${j.dati && j.dati.importate ? ' · ' + j.dati.importate + ' foto importate' : ''}${j.tipo === 'conta_archivio' && j.dati && j.dati.cartelle != null ? ' · ' + [`${j.dati.cartelle} cartelle`, `${j.dati.foto} foto`, `${j.dati.conData} copie CON DATA`, `${j.dati.altri} altri file`, `${j.dati.vuote} cartelle vuote`, `<b>${j.dati.fuoriApp} foto non presenti nell'app</b>`].join(' · ') + (j.stato === 'da fare' ? ' (conteggio in corso)' : '') : ''}${j.tipo === 'leggi_timbri' && j.dati ? ' · ' + [j.dati.lette ? j.dati.lette + ' timbri letti' : '', j.dati.posizioni ? j.dati.posizioni + ' messe sulla mappa' : '', j.dati.illeggibili ? j.dati.illeggibili + ' illeggibili' : '', j.dati.attesa && j.stato === 'da fare' ? 'in pausa per il limite giornaliero delle mappe, riprende da solo' : ''].filter(Boolean).join(' · ') : ''}${j.tipo === 'importa_database' && j.dati ? ' · ' + [j.stato === 'da fare' && j.dati.fase ? 'fase: ' + ({ indice: 'Indice', cartelle: 'cartelle', log: 'segnalazioni', storico: 'fine' }[j.dati.fase] || j.dati.fase) : '', j.dati.veicoli ? j.dati.veicoli + ' targhe' : '', j.dati.cartelle ? j.dati.cartelle + ' cartelle' : '', j.dati.segnalazioni ? j.dati.segnalazioni + ' segnalazioni' : ''].filter(Boolean).join(' · ') : ''} · ${esc(fmtDate(j.creato))}</div>`).join('')}</div>` : '') +
       (errori.length ? `<details style="margin-top:8px"><summary style="cursor:pointer">Lavori con errore (${errori.length})</summary><div class="hist" style="margin-top:6px">${errori.map(j => `<div>${esc(NOMI_LAVORI[j.tipo] || j.tipo)} · ${esc(j.errore || '')}</div>`).join('')}</div></details>` : '');
   } catch (e) { fail(e); }
 }

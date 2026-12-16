@@ -169,6 +169,28 @@ function askTarga(n) {
     vale(); setTimeout(() => inp.focus(), 60);
   });
 }
+/** Chiede data e ora dello scatto quando la foto non le ha (né stampate né nel file). Restituisce una Date, o null per tornare indietro */
+function askData(n) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    const max = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    el.innerHTML = `<div class="ask-box"><h3>Quando è stata scattata?</h3><p>Non trovo la data ${n > 1 ? 'sulle foto' : 'sulla foto'}, né stampata né nel file. Scrivi giorno e ora dello scatto: serve per metterla nel mese giusto.</p>
+      <input class="ask-in ask-dt" type="datetime-local" max="${max}" aria-label="Data e ora dello scatto">
+      <div class="ask-btns"><button type="button" class="ask-no">Torna indietro</button><button type="button" class="ask-yes" disabled>Continua</button></div></div>`;
+    const inp = el.querySelector('.ask-dt'), yes = el.querySelector('.ask-yes');
+    const val = () => { const d = inp.value ? new Date(inp.value) : null; yes.disabled = !d || isNaN(d) || d.getTime() > Date.now() + 60000 || d.getFullYear() < 2015; return d; };
+    const done = v => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', key); res(v); };
+    const key = e => { if (e.key === 'Escape') done(null); };
+    inp.addEventListener('input', val); inp.addEventListener('change', val);
+    yes.onclick = () => { const d = val(); if (!yes.disabled) done(d); };
+    el.querySelector('.ask-no').onclick = () => done(null);
+    el.onclick = e => { if (e.target === el) done(null); };
+    document.addEventListener('keydown', key);
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+    setTimeout(() => inp.focus(), 60);
+  });
+}
 function swipeDelete(container, { title, text, onDelete }) {
   const W = 96;
   const rubber = (o, d) => (o * d * 0.55) / (d + 0.55 * Math.abs(o));
