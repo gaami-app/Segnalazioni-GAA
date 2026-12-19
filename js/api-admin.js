@@ -131,6 +131,17 @@ Object.assign(window.API, {
     const { count } = await ok(sb.from('segnalazioni').select('id', { count: 'exact' }).eq('targa', targa).range(0, 0));
     return { esito: !v ? 'non trovata' : v.completa ? 'completa' : 'incompleta', veicolo: v, segnalazioni: count || 0 };
   },
+  /** Targhe che contengono quello che si è scritto (anche solo un pezzo): dall'Indice e dalle segnalazioni */
+  async suggestPlates(_t, q) {
+    q = String(q || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (q.length < 2) return [];
+    const [v, s] = await Promise.all([
+      ok(sb.from('veicoli').select('targa,comune,sigla,modello,colore').ilike('targa', `%${q}%`).order('targa').limit(30)),
+      ok(sb.from('segnalazioni').select('targa').ilike('targa', `%${q}%`).limit(300))]);
+    const m = {};
+    v.data.forEach(x => (m[x.targa] = { targa: x.targa, info: [x.comune ? x.comune + (x.sigla ? ' (' + x.sigla + ')' : '') : '', [x.modello, x.colore].filter(Boolean).join(' ')].filter(Boolean).join(' · '), volte: 0 }));
+    s.data.forEach(x => { if (!x.targa) return; (m[x.targa] = m[x.targa] || { targa: x.targa, info: 'non nell\'Indice', volte: 0 }).volte++; });
+    return Object.values(m).sort((a, b) => (b.targa.startsWith(q) - a.targa.startsWith(q)) || a.targa.localeCompare(b.targa)).slice(0, 24);
+  },
   async stalePlates(_t, mesi) { const { data } = await ok(sb.rpc('dash_dimenticate', { p_mesi: Number(mesi) || 3 })); return data || []; },
   async addAttachment(_t, p) {
     if (!p.data) { await ok(sb.from('allegati').insert({ targa: p.targa, tipo: 'Nota', titolo: p.titolo || 'Nota', nota: p.nota })); return true; }

@@ -346,11 +346,35 @@ async function dossier(mode, esposto) {
 function bindVerifica() {
   $('#vqGo').onclick = verify;
   $('#vqT').addEventListener('keydown', e => { if (e.key === 'Enter') verify(); });
-  $('#vqT').addEventListener('input', e => { e.target.value = normPlate(e.target.value); });
+  let tmr = 0;
+  $('#vqT').addEventListener('input', e => { e.target.value = normPlate(e.target.value); clearTimeout(tmr); tmr = setTimeout(suggerisci, 220); });
+  $('#vqSug').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; $('#vqT').value = b.dataset.t; $('#vqSug').innerHTML = ''; verify(); };
   $('#staleM').onchange = loadStale;
 }
+/** Mentre si scrive: le targhe che contengono quel pezzo */
+async function suggerisci() {
+  const q = normPlate($('#vqT').value), box = $('#vqSug');
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  try {
+    const l = await T('suggestPlates', q);
+    if (normPlate($('#vqT').value) !== q) return;
+    box.innerHTML = l.length ? `<div class="faint" style="font-size:12.5px;margin:2px 0 8px">${l.length === 24 ? 'Le prime 24 targhe' : l.length + (l.length === 1 ? ' targa' : ' targhe')} con «${esc(q)}» · tocca per aprirla</div>` +
+      l.map(x => `<button class="sug" data-t="${esc(x.targa)}">${plateHtml(x.targa, 22)}<span>${esc(x.info || 'dati da completare')}${x.volte ? ` · ${x.volte} foto` : ''}</span></button>`).join('')
+      : `<div class="faint" style="font-size:12.5px">Nessuna targa contiene «${esc(q)}»</div>`;
+    box.dataset.n = l.length; box.dataset.uno = l.length === 1 ? l[0].targa : '';
+  } catch (e) { box.innerHTML = ''; }
+}
 async function verify() {
-  const t = normPlate($('#vqT').value); if (!t) return;
+  let t = normPlate($('#vqT').value); if (!t) return;
+  // targa scritta a metà: se c'è una sola targa che la contiene si apre quella, altrimenti si mostrano le possibilità
+  if (!/^[A-Z]{2}\d{3}[A-Z]{2}$/.test(t)) {
+    const l = await T('suggestPlates', t).catch(() => []);
+    if (!l.some(x => x.targa === t)) {
+      if (l.length === 1) { t = l[0].targa; $('#vqT').value = t; }
+      else if (l.length > 1) { $('#vqOut').innerHTML = ''; return suggerisci(); }
+    }
+  }
+  $('#vqSug').innerHTML = '';
   const out = $('#vqOut'); out.innerHTML = '<span class="spinner"></span>';
   try {
     const r = await T('verifyPlate', t), v = r.veicolo || {};

@@ -8,8 +8,8 @@
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
 <script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
-<link rel="stylesheet" href="css/stile.css?v=37">
-<link rel="stylesheet" href="css/temi.css?v=37">
+<link rel="stylesheet" href="css/stile.css?v=38">
+<link rel="stylesheet" href="css/temi.css?v=38">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
@@ -42,6 +42,9 @@ button.kpi{display:block;width:100%;text-align:left;cursor:pointer;transition:tr
 button.kpi:active{transform:scale(.97)}
 .kpi .l{display:flex;justify-content:space-between;align-items:center}
 .kpi .l svg{opacity:.45}
+.sugs{display:flex;flex-wrap:wrap;gap:8px}.sugs>div{width:100%}
+.sug{display:inline-flex;align-items:center;gap:10px;padding:7px 12px 7px 8px;border-radius:12px;background:rgba(var(--fg),.06);border:1px solid var(--edge2);font-size:13px;color:var(--ink2);transition:transform .1s ease-out,background .15s}
+.sug:hover{background:rgba(var(--fg),.1);color:var(--ink)}.sug:active{transform:scale(.97)}
 .back{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--amb2);margin:0 0 10px -4px;padding:6px 6px;border-radius:10px}
 .back:active{opacity:.6}
 .rows-head.ix,.row.ix{grid-template-columns:130px minmax(0,1fr) minmax(0,1fr) 90px}
@@ -373,6 +376,7 @@ button.kpi:active{transform:scale(.97)}
           <label class="field" style="width:260px"><small>Targa</small><input id="vqT" maxlength="10" autocomplete="off" style="text-transform:uppercase;font-weight:700;letter-spacing:.06em"></label>
           <button class="btn btn-primary btn-sm" id="vqGo" style="height:52px">Verifica</button>
         </div>
+        <div id="vqSug" class="sugs" style="margin-top:12px"></div>
         <div id="vqOut" style="margin-top:16px"></div>
       </div>
       <div class="card glass" style="margin-top:14px"><h3>Targhe non segnalate da tempo<small><select id="staleM" class="ctl" style="height:32px"><option value="3">da 3 mesi</option><option value="6" selected>da 6 mesi</option><option value="12">da 12 mesi</option></select></small></h3><div id="staleList" class="faint">Carico…</div></div>
@@ -528,15 +532,15 @@ button.kpi:active{transform:scale(.97)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="config.js?v=37"></script>
-<script src="vendor/supabase.js?v=37"></script>
-<script src="js/utilita.js?v=37"></script>
-<script src="js/ocr.js?v=37"></script>
-<script src="js/calcoli.js?v=37"></script>
-<script src="js/api.js?v=37"></script>
-<script src="js/api-admin.js?v=37"></script>
-<script src="js/grafici.js?v=37"></script>
-<script src="js/anima.js?v=37"></script>
-<script src="js/admin.js?v=37"></script>
+<script src="config.js?v=38"></script>
+<script src="vendor/supabase.js?v=38"></script>
+<script src="js/utilita.js?v=38"></script>
+<script src="js/ocr.js?v=38"></script>
+<script src="js/calcoli.js?v=38"></script>
+<script src="js/api.js?v=38"></script>
+<script src="js/api-admin.js?v=38"></script>
+<script src="js/grafici.js?v=38"></script>
+<script src="js/anima.js?v=38"></script>
+<script src="js/admin.js?v=38"></script>
 </body>
 </html>
