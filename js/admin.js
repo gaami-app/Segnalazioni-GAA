@@ -99,7 +99,7 @@ async function loadReports(append) {
     const html = r.items.map(it => swipeWrap(it.id, `<button class="row" data-plate="${esc(it.targa)}" data-id="${esc(it.id)}">
       <div class="thumb" data-thumb="${esc(thumbKey(it))}"></div>
       <div style="min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">${plateHtml(it.targa, 26)}
-        ${it.volte > 3 ? `<span class="tag rep">${it.volte} volte</span>` : ''}${it.tipoFoto && it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
+        ${doveTag(it)}${it.volte > 3 ? `<span class="tag rep">${it.volte} volte</span>` : ''}${it.tipoFoto && it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
         <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
       <div style="min-width:0"><div class="c" style="color:var(--ink)">${esc(it.nome)}</div><div class="s">${esc(it.modalita || '—')}</div></div>
       <div class="c">${esc(it.dataFoto ? fmtDate(it.dataFoto) : '—')}</div>
@@ -112,6 +112,14 @@ async function loadReports(append) {
       onDelete: id => T('deleteReport', id) });
   } catch (e) { box.innerHTML = ''; fail(e); }
 }
+/** Dove si trova la foto, ben visibile: verde = cartella del mese, blu = archivio storico, giallo = in attesa, rosso = errore */
+function dove(s) {
+  if (s.statoDrive === 'in coda' && s.erroreDrive) return { c: 'err', corto: 'Errore Drive', lungo: 'Non ancora su Drive: ' + s.erroreDrive };
+  if (s.statoDrive === 'in coda') return { c: 'att', corto: 'In attesa', lungo: 'In attesa: il ponte la porta su Drive entro un paio di minuti' };
+  if (s.mese) return { c: 'mese', corto: s.mese, lungo: 'Su Drive › GAA MILANO › SEGNALAZIONI ' + s.mese };
+  return { c: 'st', corto: 'Storico', lungo: 'Su Drive › ARCHIVIO STORICO' };
+}
+const doveTag = s => { const d = dove(s); return `<span class="dove ${d.c}" title="${esc(d.lungo)}">${esc(d.corto)}</span>`; };
 /* ---------------------------------------------------------------- dettaglio dei riquadri in alto */
 const EL = { tipo: '', dati: [] };
 function bindElenco() {
@@ -163,7 +171,7 @@ function disegnaElenco() {
     l = l.filter(it => cerca(it.targa, it.luogo, it.nome, it.modalita));
     $('#elHead').className = 'rows-head'; $('#elHead').innerHTML = '<span></span><span>Targa · luogo</span><span>Operatore · modo</span><span>Data foto</span><span style="text-align:right">Ricevuta</span>';
     html = l.map(it => `<button class="row" data-plate="${esc(it.targa)}" data-id="${esc(it.id)}"><div class="thumb" data-thumb="${esc(thumbKey(it))}"></div>
-      <div style="min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">${it.targa ? plateHtml(it.targa, 26) : '<b>Senza targa</b>'}${it.foto > 1 ? `<span class="tag imp">${it.foto} foto</span>` : ''}</div>
+      <div style="min-width:0"><div style="display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center">${it.targa ? plateHtml(it.targa, 26) : '<b>Senza targa</b>'}${doveTag(it)}${it.foto > 1 ? `<span class="tag imp">${it.foto} foto</span>` : ''}</div>
         <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
       <div style="min-width:0"><div class="c" style="color:var(--ink)">${esc(it.nome)}</div><div class="s">${esc(it.modalita || '—')}</div></div>
       <div class="c">${esc(it.dataFoto ? fmtDate(it.dataFoto) : '—')}</div>
@@ -217,6 +225,8 @@ async function openPlate(targa, selId) {
     $$('#strip button').forEach(b => b.onclick = () => { D.sel = +b.dataset.i; $$('#strip button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderSel(); });
     fillThumbs($('#strip')); renderAtt(); renderSel();
     T('plateFiles', targa).then(fs => {
+      const note = new Set(); D.plate.segnalazioni.forEach(x => { if (x.idFoto) note.add(x.idFoto); if (x.idCopia) note.add(x.idCopia); });
+      fs = fs.filter(f => !note.has(f.id));
       $('#pFiles').innerHTML = fs.length ? fs.map(f => `<div><button class="linkbtn" style="padding:2px 0" data-f="${esc(f.id)}">${esc(f.nome)}</button> <span class="faint">${esc(f.data)}</span></div>`).join('') : 'Nessun file';
       $$('[data-f]', $('#pFiles')).forEach(b => b.onclick = () => showFile(b.dataset.f));
     }).catch(() => {});
@@ -266,9 +276,11 @@ function renderSel() {
     try { await T('setScudetto', cur.id, !cur.scudettoOk); cur.scudettoOk = !cur.scudettoOk; renderSel();
       toast(cur.scudettoOk ? 'Segnata come scudetto leggibile' : 'Tolta dagli scudetti leggibili', 'ok'); if (!$('#vAnalisi').hidden) loadSpecchietto(); } catch (e) { fail(e); }
   };
+  $('#pDove').hidden = true;
   if (!s) { $('#bigPhoto').innerHTML = '<span class="faint">Nessuna foto registrata nell\'app</span>'; return; }
+  { const d = dove(s); $('#pDove').className = 'dove-big ' + d.c; $('#pDove').innerHTML = `<b>${d.c === 'mese' || d.c === 'st' ? '✓' : d.c === 'att' ? '⏳' : '⚠'}</b><span>${esc(d.lungo)}</span>`; $('#pDove').hidden = false; }
   const fl = Object.keys(FL).filter(k => s[k]).map(k => FL[k]).concat(s.segnalaOggi ? ['Segnala oggi'] : []).join(', ');
-  $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Dove si trova', s.mese ? 'SEGNALAZIONI ' + s.mese + ' (in GAA MILANO)' : s.statoDrive === 'in coda' ? 'In arrivo su Drive' : 'Archivio storico'], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
+  $('#pKv').innerHTML = [['Data e ora foto', s.dataFoto ? fullDate(s.dataFoto) : '—'], ['Dove si trova', dove(s).lungo], ['Ricevuta', fullDate(s.ricevuta)], ['Luogo', s.luogo || '—'], ['Coordinate', s.lat !== '' && s.lat != null ? `${Number(s.lat).toFixed(6)}, ${Number(s.lng).toFixed(6)}` : '—'],
     ['Osservato', fl || '—'], ['Tipo foto', s.tipoFoto], ['Inviata da', s.nome], ['Modo', s.modalita || '—'], ['File', s.nomeFoto || '—']]
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   $('#eTarga').value = s.targa; $('#eLuogo').value = s.luogo; $('#eNota').value = s.nota; $('#eData').value = toLocalInput(s.dataFoto ? new Date(s.dataFoto) : null); $('#eData').dataset.orig = $('#eData').value;
