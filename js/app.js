@@ -180,7 +180,7 @@ function dist(a, b) { const R = 6371e3, r = Math.PI / 180; const x = (b.lng - a.
 function freshGps() { return S.gps && Date.now() - S.gps.t < 120000 ? S.gps : null; }
 
 /* ---------------------------------------------------------------- foto */
-/** Copia con data, ora, luogo e coordinate stampati (solo per le foto scattate con l'app) */
+/** Foto con data, ora, luogo e coordinate stampati (fotocamera dell'app): è l'unica che si conserva */
 async function stampImage(file, lines) {
   const img = await loadImage(file);
   const w0 = img.width, h0 = img.height, sc = Math.min(1, 4096 / Math.max(w0, h0), Math.sqrt(16000000 / (w0 * h0)));
@@ -414,7 +414,8 @@ async function submitForm() {
       await qAdd({ clientId: id, createdAt: t0 + i, thumb: await smallThumb(file), error: '', payload: {
         clientId: id, gruppo, targa, tipoFoto: p.tipo || 'VETTURA', modalita: p.modalita, dataFoto: quando ? quando.toISOString() : '', luogo,
         lat: pos ? pos.lat : '', lng: pos ? pos.lng : '', nota, flags, veicolo: i === 0 ? veicolo : {},
-        originale: { data: original.split(',')[1], mime }, annotata } });
+        // si conserva UNA sola foto: per la fotocamera dell'app quella con data, luogo e coordinate stampati (l'impronta è calcolata su questa)
+        originale: annotata || { data: original.split(',')[1], mime }, annotata: null } });
     }
     photos.forEach(p => p.url && URL.revokeObjectURL(p.url));
     formSheet.close();
@@ -519,7 +520,7 @@ function openEdit(it) {
   setFlags(it); setTipo(it.tipoFoto || 'VETTURA');
   $('#fOcr').hidden = false; $('#fOcr').textContent = 'La foto non si può modificare: puoi correggere targa, luogo, spunte e note.';
   renderVehicle();
-  $('#fHash').hidden = !it.hash; $('#fHash').textContent = 'Impronta dell\'originale: ' + it.hash;
+  $('#fHash').hidden = !it.hash; $('#fHash').textContent = 'Impronta della foto: ' + it.hash;
   $('#fSend').textContent = 'Salva le modifiche';
   formSheet.open();
   setTimeout(() => ($('#fData').disabled = false), 0);

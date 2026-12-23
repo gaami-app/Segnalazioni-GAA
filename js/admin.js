@@ -284,7 +284,7 @@ function renderSel() {
     ['Osservato', fl || '—'], ['Tipo foto', s.tipoFoto], ['Inviata da', s.nome], ['Modo', s.modalita || '—'], ['File', s.nomeFoto || '—']]
     .map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   $('#eTarga').value = s.targa; $('#eLuogo').value = s.luogo; $('#eNota').value = s.nota; $('#eData').value = toLocalInput(s.dataFoto ? new Date(s.dataFoto) : null); $('#eData').dataset.orig = $('#eData').value;
-  $('#pHash').textContent = s.hash ? 'SHA-256 dell\'originale: ' + s.hash : '';
+  $('#pHash').textContent = s.hash ? 'SHA-256 della foto archiviata: ' + s.hash : '';
   $('#photoSeg').hidden = !s.idCopia;
   showPhoto();
   T('reportHistory', s.id).then(h => { $('#pHist').innerHTML = h.length ? '<div class="lbl" style="margin:6px 0 2px">Modifiche</div>' + h.map(x => `<div>${esc(fmtDate(x.data))} · ${esc(x.chi)} · ${esc(x.dettaglio)}</div>`).join('') : ''; }).catch(() => {});
