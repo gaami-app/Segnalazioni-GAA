@@ -602,7 +602,7 @@ async function loadNotif() {
     $('#notSub').textContent = `${r.nonLetti} non lette`;
     $('#nList').innerHTML = r.items.length ? r.items.map(a => `<div class="arow${a.letto ? '' : ' unread'}" data-row="${a.row}">
       <button class="star${a.importante ? ' on' : ''}" data-act="imp" aria-label="Importante">${a.importante ? '★' : '☆'}</button>
-      <div class="faint">${esc(fmtDate(a.data))}<div>${esc(a.operatore)}</div></div>
+      <div class="faint">${esc(fmtDate(a.data))}<div title="${esc(a.operatore)}">${esc(a.operatore)}</div></div>
       <div><div class="t">${esc(a.tipo)}${a.targa ? ' · ' + esc(prettyPlate(a.targa)) : ''}</div>
         ${a.vecchio || a.nuovo ? `<div class="d">${a.vecchio ? esc(a.vecchio) + ' → ' : ''}${esc(a.nuovo)}</div>` : ''}${a.dettaglio ? `<div class="d">${esc(a.dettaglio)}</div>` : ''}</div>
       <div class="acts">${a.targa ? `<button data-act="open">Apri</button>` : ''}<button data-act="read">${a.letto ? 'Da leggere' : 'Letta'}</button><button data-act="del">Elimina</button></div></div>`).join('')
