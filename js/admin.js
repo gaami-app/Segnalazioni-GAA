@@ -42,7 +42,13 @@ function start(me) {
   $$('.nav').forEach(n => n.onclick = () => openView(n.dataset.view));
   if (avviata) { loadKpis(); loadReports(false); loadBadges(); return; }
   avviata = true;
-  bindFilters(); bindElenco(); bindDrawer(); bindVerifica(); bindMulti(); bindNotif(); bindUsers(); bindArchive();
+  bindFilters(); bindElenco(); bindDrawer();
+  // telefono: la barra in basso si nasconde scorrendo verso il basso e torna scorrendo verso l'alto (o in cima/fondo pagina)
+  { let y0 = scrollY; const mq = matchMedia('(max-width:760px),(max-height:520px)');
+    addEventListener('scroll', () => { const y = scrollY, side = $('.side'); if (!mq.matches) { side.classList.remove('via'); y0 = y; return; }
+      if (Math.abs(y - y0) < 8) return;
+      const fondo = y + innerHeight >= document.documentElement.scrollHeight - 4;
+      side.classList.toggle('via', y > y0 && y > 60 && !fondo); y0 = y; }, { passive: true }); } bindVerifica(); bindMulti(); bindNotif(); bindUsers(); bindArchive();
   T('filterOptions').then(o => {
     o.operatori.forEach(x => $('#fOp').insertAdjacentHTML('beforeend', `<option value="${esc(x.email)}">${esc(x.nome)}</option>`));
     o.modalita.forEach(x => $('#fMod').insertAdjacentHTML('beforeend', `<option>${esc(x)}</option>`));

@@ -8,8 +8,8 @@
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
 <script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
-<link rel="stylesheet" href="css/stile.css?v=44">
-<link rel="stylesheet" href="css/temi.css?v=44">
+<link rel="stylesheet" href="css/stile.css?v=46">
+<link rel="stylesheet" href="css/temi.css?v=46">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
@@ -322,9 +322,12 @@ button.kpi:active{transform:scale(.97)}
 
 /* telefono: barra degli strumenti in basso, come un'app */
 @media (max-width:760px),(max-height:520px){
-  .side{position:fixed;z-index:90;top:auto;bottom:0;left:0;right:0;padding:0 calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 8px) calc(env(safe-area-inset-left,0px) + 8px);background:none;pointer-events:none}
-  .side-in{pointer-events:auto;padding:6px;gap:2px;border-radius:24px;justify-content:flex-start;
-    -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 -8px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+  .side{position:fixed;z-index:90;top:auto;bottom:0;left:0;right:0;padding:0;background:none;transition:transform .35s cubic-bezier(.3,1.15,.45,1)}
+  .side.via{transform:translateY(calc(100% + 4px))}
+  .side-in{padding:6px calc(env(safe-area-inset-right,0px) + 8px) calc(env(safe-area-inset-bottom,0px) + 6px) calc(env(safe-area-inset-left,0px) + 8px);gap:2px;border-radius:22px 22px 0 0!important;justify-content:flex-start;
+    background:rgba(10,14,28,.94)!important;border:0!important;border-top:1px solid rgba(255,255,255,.08)!important;
+    -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 -10px 30px rgba(0,0,0,.4)!important}
+  html[data-tema="chiaro"] .side-in{background:rgba(var(--tinta),.96)!important;border-top:1px solid rgba(15,23,42,.08)!important;box-shadow:0 -10px 30px rgba(30,41,80,.18)!important}
   .nav{flex-direction:column;gap:3px;min-width:64px;padding:8px 6px 6px;border-radius:16px;position:relative;font-size:0}
   .nav svg{width:22px;height:22px}
   .nav .lb{display:none}
@@ -338,7 +341,10 @@ button.kpi:active{transform:scale(.97)}
   .side .foot #colore .lb,.side .foot #logout .lb{display:inline;opacity:1;transform:none}
   .main{padding-top:calc(env(safe-area-inset-top,0px) + 14px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 100px)}
 }
+@media (prefers-reduced-motion:reduce){.side{transition:none}}
 @media (max-width:760px) and (prefers-reduced-transparency:reduce),(max-height:520px) and (prefers-reduced-transparency:reduce){.side-in{-webkit-backdrop-filter:none;backdrop-filter:none}}
+.bform,.nform{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))!important}
+.bform .field,.nform .field{min-width:0}.bform .btn,.nform .btn{min-height:48px}
 </style>
 </head>
 <body class="stage">
@@ -567,15 +573,15 @@ button.kpi:active{transform:scale(.97)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="config.js?v=44"></script>
-<script src="vendor/supabase.js?v=44"></script>
-<script src="js/utilita.js?v=44"></script>
-<script src="js/ocr.js?v=44"></script>
-<script src="js/calcoli.js?v=44"></script>
-<script src="js/api.js?v=44"></script>
-<script src="js/api-admin.js?v=44"></script>
-<script src="js/grafici.js?v=44"></script>
-<script src="js/anima.js?v=44"></script>
-<script src="js/admin.js?v=44"></script>
+<script src="config.js?v=46"></script>
+<script src="vendor/supabase.js?v=46"></script>
+<script src="js/utilita.js?v=46"></script>
+<script src="js/ocr.js?v=46"></script>
+<script src="js/calcoli.js?v=46"></script>
+<script src="js/api.js?v=46"></script>
+<script src="js/api-admin.js?v=46"></script>
+<script src="js/grafici.js?v=46"></script>
+<script src="js/anima.js?v=46"></script>
+<script src="js/admin.js?v=46"></script>
 </body>
 </html>
