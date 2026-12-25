@@ -8,8 +8,8 @@
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
 <script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
-<link rel="stylesheet" href="css/stile.css?v=46">
-<link rel="stylesheet" href="css/temi.css?v=46">
+<link rel="stylesheet" href="css/stile.css?v=47">
+<link rel="stylesheet" href="css/temi.css?v=47">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
@@ -345,6 +345,29 @@ button.kpi:active{transform:scale(.97)}
 @media (max-width:760px) and (prefers-reduced-transparency:reduce),(max-height:520px) and (prefers-reduced-transparency:reduce){.side-in{-webkit-backdrop-filter:none;backdrop-filter:none}}
 .bform,.nform{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))!important}
 .bform .field,.nform .field{min-width:0}.bform .btn,.nform .btn{min-height:48px}
+
+/* ===== aspetto del Gestionale NCC (tema Blu scuro): stesse onde, stesso Duomo, stesso oro ===== */
+html:not([data-tema]) .stage{background:linear-gradient(rgba(10,14,26,.08),rgba(10,14,26,.08)),url(img/sfondo-blu.jpg) center bottom/cover no-repeat fixed,radial-gradient(40% 50% at 0% 100%,rgba(90,130,210,.35),transparent 70%),radial-gradient(35% 45% at 100% 100%,rgba(240,190,100,.35),transparent 70%),#0d1322!important}
+html:not([data-tema]) .side-in{background:rgba(12,18,32,.40)!important;border:1px solid rgba(170,195,255,.14)!important;-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+html:not([data-tema]) .nav{color:#e4e9f3}
+html:not([data-tema]) .nav[aria-current="page"]{background:linear-gradient(90deg,rgba(240,200,110,.42),rgba(170,130,60,.20))!important;border:1px solid rgba(250,215,140,.55)!important;color:#fff!important;box-shadow:0 0 22px rgba(240,190,90,.22),inset 0 1px 0 rgba(255,240,205,.35)!important}
+html:not([data-tema]) .nav[aria-current="page"] svg{color:#2a1c06;background:linear-gradient(160deg,#ffe3a0,#d9a443);border-radius:8px;padding:4px;margin:-4px;box-sizing:content-box}
+html:not([data-tema]) .brand b{color:#f0cc7c}
+.brand b{font-family:Georgia,'Times New Roman',serif;font-weight:600;letter-spacing:.01em}
+html:not([data-tema]) .side:hover .side-in,html:not([data-tema]) .side:focus-within .side-in{background:rgba(12,18,32,.88)!important}
+/* riquadro col Duomo, come "Servizi" del Gestionale */
+.hero{position:relative;overflow:hidden;height:172px;border-radius:20px;margin-bottom:14px;border:1px solid rgba(170,195,255,.22);background:#0d1322;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 18px 40px rgba(0,0,0,.30)}
+.hero-f{position:absolute;right:0;top:0;bottom:0;width:64%;background:linear-gradient(90deg,#0d1322 0%,transparent 55%),url(img/duomo.jpg) right center/cover no-repeat}
+.hero-t{position:absolute;left:26px;top:20px;right:26px}
+.hero-d{font-size:15px;color:#a3aec4;text-transform:capitalize}
+.hero h1{margin:4px 0 0;font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-size:40px;font-weight:600;letter-spacing:-.8px;color:#f2efe8}
+.hero h1 em{font-family:Georgia,serif;font-style:italic;font-weight:400;color:#f0cc7c}
+.hero small{display:block;margin-top:6px;font-size:14px;color:#a3aec4}
+html[data-tema="chiaro"] .hero{background:rgba(255,255,255,.7);border-color:rgba(15,23,42,.1)}
+html[data-tema="chiaro"] .hero-f{background:linear-gradient(90deg,rgba(255,255,255,.95) 0%,transparent 55%),url(img/duomo.jpg) right center/cover no-repeat}
+html[data-tema="chiaro"] .hero h1{color:#1e293b}html[data-tema="chiaro"] .hero h1 em{color:#a8680c}
+html[data-tema="chiaro"] .hero-d,html[data-tema="chiaro"] .hero small{color:#475569}
+@media (max-width:760px),(max-height:520px){html:not([data-tema]) .side-in{background:rgba(10,16,32,.95)!important}.hero{height:150px}.hero h1{font-size:32px}.hero-f{width:75%;opacity:.55}}
 </style>
 </head>
 <body class="stage">
@@ -379,7 +402,8 @@ button.kpi:active{transform:scale(.97)}
   <main class="main">
     <!-- SEGNALAZIONI -->
     <section id="vSegnalazioni">
-      <div class="head"><h1>Segnalazioni<small id="subRep"></small></h1><span class="sp"></span>
+      <div class="hero"><div class="hero-f"></div><div class="hero-t"><div class="hero-d" id="heroData"></div><h1>Segnalazioni<em id="heroAnno"></em></h1><small id="subRep"></small></div></div>
+      <div class="head head-f">
         <label class="ctl glass" style="width:220px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fQ" placeholder="Cerca una targa" autocomplete="off"></label>
         <label class="ctl glass">Operatore <select id="fOp"><option value="">Tutti</option></select></label>
         <label class="ctl glass">Modo <select id="fMod"><option value="">Tutti</option></select></label>
@@ -573,15 +597,15 @@ button.kpi:active{transform:scale(.97)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="config.js?v=46"></script>
-<script src="vendor/supabase.js?v=46"></script>
-<script src="js/utilita.js?v=46"></script>
-<script src="js/ocr.js?v=46"></script>
-<script src="js/calcoli.js?v=46"></script>
-<script src="js/api.js?v=46"></script>
-<script src="js/api-admin.js?v=46"></script>
-<script src="js/grafici.js?v=46"></script>
-<script src="js/anima.js?v=46"></script>
-<script src="js/admin.js?v=46"></script>
+<script src="config.js?v=47"></script>
+<script src="vendor/supabase.js?v=47"></script>
+<script src="js/utilita.js?v=47"></script>
+<script src="js/ocr.js?v=47"></script>
+<script src="js/calcoli.js?v=47"></script>
+<script src="js/api.js?v=47"></script>
+<script src="js/api-admin.js?v=47"></script>
+<script src="js/grafici.js?v=47"></script>
+<script src="js/anima.js?v=47"></script>
+<script src="js/admin.js?v=47"></script>
 </body>
 </html>
