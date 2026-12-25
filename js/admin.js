@@ -43,6 +43,9 @@ function start(me) {
   if (avviata) { loadKpis(); loadReports(false); loadBadges(); return; }
   avviata = true;
   bindFilters(); bindElenco(); bindDrawer();
+  { const d = new Date(), g = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#heroData').textContent = g + ' · Anno ' + d.getFullYear();
+    $('#heroAnno').textContent = ' – ' + d.getFullYear(); }
   // telefono: la barra in basso si nasconde scorrendo verso il basso e torna scorrendo verso l'alto (o in cima/fondo pagina)
   { let y0 = scrollY; const mq = matchMedia('(max-width:760px),(max-height:520px)');
     addEventListener('scroll', () => { const y = scrollY, side = $('.side'); if (!mq.matches) { side.classList.remove('via'); y0 = y; return; }
