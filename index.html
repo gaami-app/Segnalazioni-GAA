@@ -13,8 +13,8 @@
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
 <script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
-<link rel="stylesheet" href="css/stile.css?v=47">
-<link rel="stylesheet" href="css/temi.css?v=47">
+<link rel="stylesheet" href="css/stile.css?v=48">
+<link rel="stylesheet" href="css/temi.css?v=48">
 <style>
 body{min-height:100dvh;overscroll-behavior:none}
 .screen{min-height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 110px)}
@@ -141,6 +141,7 @@ details.more summary::-webkit-details-marker{display:none}
 details.more summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--ink3);border-bottom:2px solid var(--ink3);transform:rotate(45deg);transition:transform .2s}
 details.more[open] summary::after{transform:rotate(-135deg)}
 details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:12px}
+.vdati{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
 .pwrow{position:relative}.pwrow button{position:absolute;right:8px;bottom:8px;font-size:12.5px;font-weight:600;color:var(--amb2);padding:4px 6px}
 </style>
 </head>
@@ -260,6 +261,19 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
       <div class="tocr" id="fTargaOcr" hidden></div>
       <div class="ocr-hint" id="fOcr"></div>
       <div class="vcard" id="fVeh" hidden></div>
+      <div class="lbl">Autorizzazione e veicolo</div>
+      <div class="vdati" id="fMore">
+        <label class="field"><small>N. autorizzazione</small><input id="vAut" inputmode="numeric"></label>
+        <div class="rowcp">
+          <label class="field"><small>Comune</small><input id="vComune" list="comuniList" autocapitalize="characters"></label>
+          <label class="field"><small>Provincia</small><input id="vProv" maxlength="2" autocapitalize="characters" placeholder="MI" list="provList"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><small>Modello</small><input id="vModello" placeholder="Es. Mercedes E 220"></label>
+          <label class="field"><small>Colore</small><input id="vColore" list="coloriList"></label>
+        </div>
+        <label class="field"><small>Titolare (se lo conosci)</small><input id="vTitolare"></label>
+      </div>
       <label class="field"><small>Data e ora della foto</small><input id="fData" type="datetime-local" step="1"></label>
       <label class="field"><small>Luogo</small><input id="fLuogo" placeholder="Via, civico, città"></label>
       <div class="lbl" style="margin-top:4px">Cosa hai visto</div>
@@ -273,18 +287,6 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
         <button class="chip" aria-pressed="false" data-flag="fuoriProvincia">Rimessata fuori provincia</button>
         <button class="chip" aria-pressed="false" data-flag="fuoriRegione">Rimessata fuori regione</button>
       </div>
-      <details class="more" id="fMore"><summary>Dati del veicolo</summary><div class="inner">
-        <label class="field"><small>N. autorizzazione</small><input id="vAut" inputmode="numeric"></label>
-        <div class="rowcp">
-          <label class="field"><small>Comune</small><input id="vComune" list="comuniList" autocapitalize="characters"></label>
-          <label class="field"><small>Provincia</small><input id="vProv" maxlength="2" autocapitalize="characters" placeholder="MI" list="provList"></label>
-        </div>
-        <div class="row2">
-          <label class="field"><small>Modello</small><input id="vModello" placeholder="Es. Mercedes E 220"></label>
-          <label class="field"><small>Colore</small><input id="vColore" list="coloriList"></label>
-        </div>
-        <label class="field"><small>Titolare (se lo conosci)</small><input id="vTitolare"></label>
-      </div></details>
       <datalist id="comuniList"></datalist>
       <datalist id="provList"></datalist>
       <datalist id="coloriList"><option>NERO</option><option>GRIGIO</option><option>ARGENTO</option><option>BIANCO</option><option>BLU</option></datalist>
@@ -324,13 +326,13 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
-<script src="config.js?v=47"></script>
-<script src="vendor/supabase.js?v=47"></script>
-<script src="js/utilita.js?v=47"></script>
-<script src="js/ocr.js?v=47"></script>
-<script src="js/calcoli.js?v=47"></script>
-<script src="js/api.js?v=47"></script>
-<script src="js/app.js?v=47"></script>
+<script src="config.js?v=48"></script>
+<script src="vendor/supabase.js?v=48"></script>
+<script src="js/utilita.js?v=48"></script>
+<script src="js/ocr.js?v=48"></script>
+<script src="js/calcoli.js?v=48"></script>
+<script src="js/api.js?v=48"></script>
+<script src="js/app.js?v=48"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

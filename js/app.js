@@ -319,7 +319,7 @@ async function openNew(file, modalita, altre) {
   $('#fPreview').hidden = false; $('#fImg').src = URL.createObjectURL(file);
   ['fTarga', 'fNota', 'vAut', 'vComune', 'vProv', 'vModello', 'vColore', 'vTitolare'].forEach(id => ($('#' + id).value = '')); delete $('#vProv').dataset.auto;
   $('#fData').value = toLocalInput(when); $('#fLuogo').value = luogo || '';
-  setFlags({}); setTipo('VETTURA'); $('#fMore').open = false; renderVehicle();
+  setFlags({}); setTipo('VETTURA'); renderVehicle();
   $('#fSend').textContent = 'Invia segnalazione'; $('#fHash').hidden = true; $('#fTarga').disabled = false;
   $('#fOcr').hidden = camera;
   $('#fOcr').innerHTML = '<span class="spinner" style="width:14px;height:14px"></span> Leggo data e luogo dal timbro…';
