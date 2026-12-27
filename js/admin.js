@@ -277,7 +277,7 @@ async function eliminaDaScheda() {
 function renderSel() {
   const s = D.plate.segnalazioni[D.sel];
   $('#pRepBox').hidden = !s;
-  $('#eDel').hidden = !s || !puoEliminare(s); $('#eDel').onclick = eliminaDaScheda;
+  $('#eDel').hidden = !s || !puoEliminare(s); if (!$('#eDel').firstChild) slideDelete($('#eDel'), eliminaDaScheda);
   const sc = $('#eScud');
   sc.hidden = !s; if (s) { sc.setAttribute('aria-pressed', !!s.scudettoOk); sc.textContent = s.scudettoOk ? '★ Scudetto leggibile' : '☆ Scudetto leggibile'; }
   sc.onclick = async () => {
@@ -564,6 +564,7 @@ async function loadMap() {
     await mapLib();
     if (!LMAP) {
       LMAP = L.map('map', { zoomControl: true, attributionControl: true, tap: true }).setView([45.4642, 9.19], 11);
+      LMAP.on('popupopen', e => scorriMappa(e.popup));
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'osm-dark',
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(LMAP);
     }
@@ -580,7 +581,7 @@ function drawPins() {
   LLAYER = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, spiderfyOnMaxZoom: true,
     iconCreateFunction: c => { const n = c.getChildCount(), d = n < 10 ? 34 : n < 100 ? 42 : 52; return L.divIcon({ html: `<div class="clu" style="width:${d}px;height:${d}px">${n}</div>`, className: '', iconSize: [d, d] }); } });
   const icon = L.divIcon({ html: '<div class="pin"></div>', className: '', iconSize: [14, 14] });
-  const riga = p => `<div class="r">${p.targa ? plateHtml(p.targa, 20) : '<b>Senza targa</b>'}<small>${esc(p.t ? fmtDate(new Date(p.t).toISOString()) : '')}${p.ind ? ' · ' + esc(p.ind) : ''}</small><div style="display:flex;gap:6px">${p.targa ? `<button data-open="${esc(p.targa)}">Apri scheda</button>` : ''}${puoEliminare({ operatore: p.op }) ? `<button class="del" data-delp="${esc(p.id)}">Elimina</button>` : ''}</div></div>`;
+  const riga = p => `<div class="r">${p.targa ? plateHtml(p.targa, 20) : '<b>Senza targa</b>'}<small>${esc(p.t ? fmtDate(new Date(p.t).toISOString()) : '')}${p.ind ? ' · ' + esc(p.ind) : ''}</small><div style="display:flex;gap:6px">${p.targa ? `<button data-open="${esc(p.targa)}">Apri scheda</button>` : ''}</div>${puoEliminare({ operatore: p.op }) ? `<div data-delp="${esc(p.id)}"></div>` : ''}</div>`;
   pts.forEach(p => L.marker([p.lat, p.lng], { icon }).bindPopup(`<div class="pp">${riga(p)}</div>`).addTo(LLAYER));
   LLAYER.on('clusterclick', e => { if (LMAP.getZoom() >= 17) { const ms = e.layer.getAllChildMarkers(); L.popup().setLatLng(e.latlng).setContent(`<div class="pp">${ms.slice(0, 50).map(m => m.getPopup().getContent().replace(/^<div class="pp">|<\/div>$/g, '')).join('')}</div>`).openOn(LMAP); } });
   LMAP.addLayer(LLAYER);
@@ -589,12 +590,13 @@ function drawPins() {
   $('#mSub').textContent = `${pts.length} segnalazioni sulla mappa` + (senza > 0 ? ` · ${senza} senza posizione GPS non compaiono` : '') + ' · avvicina per vedere i singoli punti';
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.leaflet-popup [data-open]'); if (b) { LMAP.closePopup(); openPlate(b.dataset.open); } });
-document.addEventListener('click', async e => {
-  const b = e.target.closest && e.target.closest('.leaflet-popup [data-delp]'); if (!b) return;
-  LMAP.closePopup();
-  if (!(await confermaElimina())) return;
-  try { await T('deleteReport', b.dataset.delp); toast('Segnalazione eliminata', 'ok'); MAPDATA.punti = MAPDATA.punti.filter(p => p.id !== b.dataset.delp); MAPDATA.totale--; drawPins(); } catch (err) { fail(err); }
-});
+function scorriMappa(popup) {
+  popup.getElement().querySelectorAll('[data-delp]').forEach(h => { if (!h.firstChild) slideDelete(h, async () => {
+    LMAP.closePopup();
+    if (!(await confermaElimina())) return;
+    try { await T('deleteReport', h.dataset.delp); toast('Segnalazione eliminata', 'ok'); MAPDATA.punti = MAPDATA.punti.filter(p => p.id !== h.dataset.delp); MAPDATA.totale--; drawPins(); } catch (err) { fail(err); }
+  }); });
+}
 $('#mDays') && $('#mDays').addEventListener('change', loadMap);
 { let tm; $('#mPlate') && $('#mPlate').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(drawPins, 250); }); }
 
@@ -609,19 +611,21 @@ async function loadNotif() {
     D.alerts = r.items;
     const sel = $('#nTipo').value; $('#nTipo').innerHTML = '<option value="">Tutti</option>' + r.tipi.map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
     $('#notSub').textContent = `${r.nonLetti} non lette`;
-    $('#nList').innerHTML = r.items.length ? r.items.map(a => `<div class="arow${a.letto ? '' : ' unread'}" data-row="${a.row}">
+    $('#nList').innerHTML = r.items.length ? r.items.map(a => swipeWrap(a.row, `<div class="arow${a.letto ? '' : ' unread'}" data-row="${a.row}">
       <button class="star${a.importante ? ' on' : ''}" data-act="imp" aria-label="Importante">${a.importante ? '★' : '☆'}</button>
       <div class="faint">${esc(fmtDate(a.data))}<div title="${esc(a.operatore)}">${esc(a.operatore)}</div></div>
       <div><div class="t">${esc(a.tipo)}${a.targa ? ' · ' + esc(prettyPlate(a.targa)) : ''}</div>
         ${a.vecchio || a.nuovo ? `<div class="d">${a.vecchio ? esc(a.vecchio) + ' → ' : ''}${esc(a.nuovo)}</div>` : ''}${a.dettaglio ? `<div class="d">${esc(a.dettaglio)}</div>` : ''}</div>
-      <div class="acts">${a.targa ? `<button data-act="open">Apri</button>` : ''}<button data-act="read">${a.letto ? 'Da leggere' : 'Letta'}</button><button data-act="del">Elimina</button></div></div>`).join('')
+      <div class="acts">${a.targa ? `<button data-act="open">Apri</button>` : ''}<button data-act="read">${a.letto ? 'Da leggere' : 'Letta'}</button></div></div>`, true)).join('')
       : '<div class="faint" style="padding:20px">Nessuna notifica</div>';
     $$('#nList [data-act]').forEach(b => b.onclick = async () => {
       const row = +b.closest('.arow').dataset.row, a = D.alerts.find(x => x.row === row), act = b.dataset.act;
       if (act === 'open') return openPlate(a.targa);
-      const what = act === 'imp' ? { importante: !a.importante } : act === 'read' ? { letto: !a.letto } : { eliminato: true };
+      const what = act === 'imp' ? { importante: !a.importante } : { letto: !a.letto };
       try { await T('markAlerts', [row], what); loadNotif(); loadBadges(); } catch (e) { fail(e); }
     });
+    swipeDelete($('#nList'), { confirm: false, done: 'Notifica eliminata',
+      onDelete: async id => { await T('markAlerts', [+id], { eliminato: true }); loadBadges(); } });
   } catch (e) { fail(e); }
 }
 
@@ -722,13 +726,11 @@ async function loadBroadcasts() {
   $('#bList').innerHTML = l.map(b => {
     const scad = b.scade && new Date(b.scade).getTime() <= now;
     const st = !b.scade ? '<span class="st on">Sempre visibile</span>' : scad ? '<span class="st off">Scaduto</span>' : `<span class="st on">Visibile fino a ${esc(fmtDate(b.scade))}</span>`;
-    return `<div class="bmsg"><div class="tx"><b>${esc(b.titolo)}</b>${b.testo ? ' — ' + esc(b.testo) : ''}<div class="faint" style="font-size:12px;margin-top:2px">${b.a ? 'Solo a <b>' + esc(b.a) + '</b>' : 'A tutti'} · inviato ${esc(fmtDate(b.data))}</div></div>
-      ${st}<button class="btn btn-ghost btn-sm" data-delmsg="${esc(String(b.id))}">Elimina</button></div>`;
+    return swipeWrap(b.id, `<div class="bmsg"><div class="tx"><b>${esc(b.titolo)}</b>${b.testo ? ' — ' + esc(b.testo) : ''}<div class="faint" style="font-size:12px;margin-top:2px">${b.a ? 'Solo a <b>' + esc(b.a) + '</b>' : 'A tutti'} · inviato ${esc(fmtDate(b.data))}</div></div>
+      ${st}</div>`, true);
   }).join('') || '<div class="faint">Nessun messaggio inviato</div>';
-  $$('[data-delmsg]').forEach(x => x.onclick = async () => {
-    if (!confirm('Eliminare questo messaggio? Sparisce subito dall\'app di tutti.')) return;
-    try { await T('deleteBroadcast', x.dataset.delmsg); toast('Messaggio eliminato', 'ok'); loadBroadcasts(); } catch (e) { fail(e); }
-  });
+  swipeDelete($('#bList'), { title: 'Eliminare questo messaggio?', text: 'Sparisce subito dall\'app di tutti.', done: 'Messaggio eliminato',
+    onDelete: async id => { await T('deleteBroadcast', id); } });
 }
 
 /* ---------------------------------------------------------------- archivio e indice (Admin) */

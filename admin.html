@@ -8,8 +8,8 @@
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
 <script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
-<link rel="stylesheet" href="css/stile.css?v=48">
-<link rel="stylesheet" href="css/temi.css?v=48">
+<link rel="stylesheet" href="css/stile.css?v=49">
+<link rel="stylesheet" href="css/temi.css?v=49">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <style>
@@ -136,8 +136,11 @@ button.kpi:active{transform:scale(.97)}
 .leaflet-popup-content .pp .r{display:flex;flex-direction:column;gap:3px;padding:6px 0;border-top:1px solid rgba(255,255,255,.08)}
 .leaflet-popup-content .pp .r:first-child{border-top:0;padding-top:0}
 .leaflet-popup-content .pp small{color:#8b95a8}
-.leaflet-popup-content .pp .del{background:rgba(220,60,61,.18)!important;color:#ff8a8b!important}
 .leaflet-popup-content .pp button{align-self:flex-start;margin-top:2px;padding:6px 10px;border-radius:9px;background:#f6a723;color:#1d1203;font-weight:650;font-size:12.5px}
+.leaflet-popup-content .pp [data-delp]{width:250px;margin-top:4px}
+.leaflet-popup-content .pp .slide-knob{position:absolute;margin:0;padding:0;border-radius:50%;background:var(--crit);color:#fff}
+#bList .bmsg{padding:10px 8px;min-height:60px}
+#bList .sw{border-radius:10px}#bList .sw+.sw .bmsg{border-top:1px solid rgba(var(--fg),.07)}
 .leaflet-container a.leaflet-popup-close-button{color:#8b95a8}
 
 .bform{display:grid;grid-template-columns:170px 1fr 2fr 150px auto;gap:10px;align-items:end}
@@ -576,7 +579,8 @@ html[data-tema="chiaro"] .hero-d,html[data-tema="chiaro"] .hero small{color:#475
           <label class="field"><small>Luogo (correggilo se manca o è sbagliato)</small><input id="eLuogo" placeholder="Via, civico, città"></label></div>
         <label class="field" style="margin-top:8px"><small>Data e ora della foto (correggila se il timbro è stato letto male)</small><input id="eData" type="datetime-local" step="1"></label>
         <label class="field" style="margin-top:8px"><small>Note</small><input id="eNota"></label>
-        <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px;flex:1;min-width:160px">La foto non si modifica. Ogni correzione va nelle notifiche.</span><button class="btn btn-ghost btn-sm" id="eScud" aria-pressed="false">☆ Scudetto leggibile</button><button class="btn btn-danger btn-sm" id="eDel">Elimina questa segnalazione</button></div>
+        <div style="display:flex;gap:10px;margin-top:10px;align-items:center;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" id="eSave">Salva</button><span class="faint" style="font-size:12.5px;flex:1;min-width:160px">La foto non si modifica. Ogni correzione va nelle notifiche.</span><button class="btn btn-ghost btn-sm" id="eScud" aria-pressed="false">☆ Scudetto leggibile</button></div>
+        <div id="eDel" style="margin-top:10px" hidden></div>
         <div class="hist" id="pHist" style="margin-top:10px"></div>
         <div class="mono" style="font-size:11.5px;word-break:break-all;color:var(--ink3);margin-top:8px" id="pHash"></div></div>
       <div class="box"><div class="lbl" style="margin-bottom:8px">Fascicolo per l'esposto</div>
@@ -597,15 +601,15 @@ html[data-tema="chiaro"] .hero-d,html[data-tema="chiaro"] .hero small{color:#475
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
-<script src="config.js?v=48"></script>
-<script src="vendor/supabase.js?v=48"></script>
-<script src="js/utilita.js?v=48"></script>
-<script src="js/ocr.js?v=48"></script>
-<script src="js/calcoli.js?v=48"></script>
-<script src="js/api.js?v=48"></script>
-<script src="js/api-admin.js?v=48"></script>
-<script src="js/grafici.js?v=48"></script>
-<script src="js/anima.js?v=48"></script>
-<script src="js/admin.js?v=48"></script>
+<script src="config.js?v=49"></script>
+<script src="vendor/supabase.js?v=49"></script>
+<script src="js/utilita.js?v=49"></script>
+<script src="js/ocr.js?v=49"></script>
+<script src="js/calcoli.js?v=49"></script>
+<script src="js/api.js?v=49"></script>
+<script src="js/api-admin.js?v=49"></script>
+<script src="js/grafici.js?v=49"></script>
+<script src="js/anima.js?v=49"></script>
+<script src="js/admin.js?v=49"></script>
 </body>
 </html>

@@ -206,12 +206,12 @@ function bindForm() {
   $$('#fFlags .chip').forEach(c => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
   $$('#fTipo button').forEach(b => b.onclick = () => setTipo(b.dataset.t));
   $('#fCancel').onclick = () => formSheet.close();
-  $('#fDel').onclick = async () => {
+  slideDelete($('#fDel'), async () => {
     const it = S.editing; if (!it) return;
     if (!(await confermaElimina('Foto del ' + fmtDate(it.dataFoto || it.ricevuta)))) return;
     try { await run('deleteReport', S.token, it.id); S.items = (S.items || []).filter(x => x.id !== it.id); formSheet.close(); toast('Segnalazione eliminata', 'ok'); loadInvii(false); }
     catch (e) { if (!sessionError(e)) toast(e.message, 'err'); }
-  };
+  });
   $('#fAddCam').onclick = () => { S.addingCam = true; startGps(); $('#inCamera').click(); };
   $('#fAddGal').onclick = () => $('#inMore').click();
   $('#fSend').onclick = submitForm;
@@ -477,14 +477,15 @@ async function processQueue() {
 function renderQueue(items) {
   const box = $('#queueList');
   if (!items.length) { box.innerHTML = ''; return; }
-  box.innerHTML = `<div class="lbl section-title" style="margin-top:0">In attesa di invio</div><div class="list">${items.map(it => `
+  box.innerHTML = `<div class="lbl section-title" style="margin-top:0">In attesa di invio</div><div class="list">${items.map(it => swipeWrap(it.clientId, `
     <div class="item glass"><div class="thumb" style="background-image:url('${it.thumb}')"></div>
       <div class="meta"><div class="pl">${plateHtml(it.payload.targa, 26)} ${it.error ? '<span class="tag rep">Errore</span>' : '<span class="tag pend">In attesa</span>'}</div>
         <div class="s">${esc(it.error || (navigator.onLine ? 'Invio in corso…' : 'Senza rete: parte appena torna il segnale'))}</div></div>
-      <div class="rt">${it.error ? `<button class="btn btn-ghost btn-sm" data-retry="${esc(it.clientId)}">Riprova</button><button class="btn btn-sm" style="color:var(--crit)" data-del="${esc(it.clientId)}">Elimina</button>` : ''}</div>
-    </div>`).join('')}</div>`;
+      <div class="rt">${it.error ? `<button class="btn btn-ghost btn-sm" data-retry="${esc(it.clientId)}">Riprova</button>` : ''}</div>
+    </div>`, !!it.error)).join('')}</div>`;
   $$('[data-retry]', box).forEach(b => b.onclick = async () => { const it = (await qAll()).find(x => x.clientId === b.dataset.retry); if (it) { it.error = ''; await qAdd(it); processQueue(); } });
-  $$('[data-del]', box).forEach(b => b.onclick = async () => { await qDel(b.dataset.del); refreshQueuePill(); });
+  swipeDelete(box, { title: 'Eliminare la foto in attesa?', text: 'Non è ancora stata inviata: eliminandola va persa.', done: 'Foto eliminata',
+    onDelete: async id => { await qDel(id); refreshQueuePill(); } });
 }
 
 /* ---------------------------------------------------------------- i miei invii */

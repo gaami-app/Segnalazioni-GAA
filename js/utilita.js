@@ -191,7 +191,7 @@ function askData(n) {
     setTimeout(() => inp.focus(), 60);
   });
 }
-function swipeDelete(container, { title, text, onDelete }) {
+function swipeDelete(container, { title, text, onDelete, confirm = true, done = 'Segnalazione eliminata' }) {
   const W = 96;
   const rubber = (o, d) => (o * d * 0.55) / (d + 0.55 * Math.abs(o));
   container.querySelectorAll('.sw').forEach(row => {
@@ -241,7 +241,7 @@ function swipeDelete(container, { title, text, onDelete }) {
       if (x < -4) { e.stopPropagation(); e.preventDefault(); to(0); }
     }, true);
     const ask = async () => {
-      const yes = await askConfirm({ title, text });
+      const yes = !confirm || await askConfirm({ title, text });
       if (!yes) return to(0);
       row.style.pointerEvents = 'none';
       try {
@@ -249,7 +249,7 @@ function swipeDelete(container, { title, text, onDelete }) {
         const h = row.offsetHeight;
         row.style.overflow = 'hidden';
         spring({ from: 1, to: 0, response: 0.3, onUpdate: p => { row.style.height = (h * p) + 'px'; row.style.opacity = p; row.style.marginTop = p < 0.05 ? '0' : ''; }, onDone: () => row.remove() });
-        toast('Segnalazione eliminata', 'ok');
+        if (done) toast(done, 'ok');
       } catch (er) { row.style.pointerEvents = ''; to(0); toast(er.message, 'err'); }
     };
     row.querySelector('.sw-del').onclick = e => { e.stopPropagation(); ask(); };
@@ -316,7 +316,34 @@ function zoomFoto(src) {
   host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
 }
 
-/** Doppia conferma prima di eliminare una segnalazione (pulsanti "Elimina" fuori dallo scorrimento) */
+/** Dove non c'è una riga da scorrere (scheda, mappa): la levetta si trascina fino in fondo verso destra, poi parte l'azione */
+function slideDelete(host, onSlide, label = 'Scorri per eliminare') {
+  host.classList.add('slide');
+  host.innerHTML = `<span class="slide-fill"></span><span class="slide-txt"></span><button type="button" class="slide-knob">${ICON_TRASH}</button>`;
+  host.querySelector('.slide-txt').textContent = label + ' ›';
+  const knob = host.querySelector('.slide-knob'), fill = host.querySelector('.slide-fill'), txt = host.querySelector('.slide-txt');
+  knob.setAttribute('aria-label', label);
+  let x = 0, sx = 0, base = 0, max = 1, down = false, busy = false, anim = null;
+  const set = v => {
+    x = v; knob.style.transform = `translate3d(${v}px,0,0)`;
+    fill.style.width = v > 0 ? (v + knob.offsetWidth + 4) + 'px' : '0';
+    txt.style.opacity = String(Math.max(0, 1 - v / (max * 0.6)));
+  };
+  const to = (t, vel) => { if (anim) anim.stop(); anim = spring({ from: x, to: t, velocity: vel || 0, response: 0.3, damping: vel ? 0.86 : 1, onUpdate: set }); };
+  const fire = async () => { if (busy) return; busy = true; try { await onSlide(); } finally { busy = false; to(0); } };
+  knob.addEventListener('pointerdown', e => {
+    if (e.button || busy) return;
+    if (anim) anim.stop();
+    down = true; sx = e.clientX; base = x; max = Math.max(1, host.clientWidth - knob.offsetWidth - 8);
+    try { knob.setPointerCapture(e.pointerId); } catch (er) { /* niente */ }
+  });
+  knob.addEventListener('pointermove', e => { if (down) set(Math.min(max, Math.max(0, base + e.clientX - sx))); });
+  knob.addEventListener('pointerup', () => { if (!down) return; down = false; if (x >= max * 0.9) { set(max); fire(); } else to(0); });
+  knob.addEventListener('pointercancel', () => { down = false; to(0); });
+  knob.addEventListener('click', e => { if (e.detail === 0) fire(); });   // tastiera: Invio chiede la conferma
+}
+
+/** Doppia conferma prima di eliminare una segnalazione (scheda e mappa) */
 async function confermaElimina(chi) {
   if (!(await askConfirm({ title: 'Eliminare la segnalazione?', text: (chi ? chi + ' · ' : '') + 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive (recuperabile per 30 giorni).' }))) return false;
   return askConfirm({ title: 'Sei sicuro?', text: 'Confermi l\'eliminazione? L\'operazione resta registrata nelle notifiche.', ok: 'Sì, elimina' });
