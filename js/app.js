@@ -201,7 +201,7 @@ function uid() { return 'c-' + Date.now().toString(36) + '-' + Math.random().toS
 /* ---------------------------------------------------------------- pannello segnalazione */
 let formSheet, menuSheet;
 function bindForm() {
-  $('#fImg').classList.add('zoomable'); $('#fImg').onclick = () => zoomFoto($('#fImg').src);
+  zoomRiquadro($('#fImg'));
   formSheet = Sheet($('#formHost'), { onClose: () => { S.current = null; S.editing = null; stopGps(20000); } });
   $$('#fFlags .chip').forEach(c => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'));
   $$('#fTipo button').forEach(b => b.onclick = () => setTipo(b.dataset.t));
@@ -267,11 +267,11 @@ function renderPhotos() {
   $('#fSend').textContent = many ? 'Invia ' + ph.length + ' foto' : 'Invia segnalazione';
   if (!many) { setTipo(ph[0].tipo); return; }
   const lab = { VETTURA: 'Vettura', TARGA: 'Targa', SCUDETTO: 'Scudetto' };
-  $('#fMulti').innerHTML = ph.map((p, i) => `<div class="mph" data-i="${i}"><img src="${p.url}" alt="Foto ${i + 1}"><span class="n">${i + 1}</span>
+  $('#fMulti').innerHTML = ph.map((p, i) => `<div class="mph" data-i="${i}"><div><img src="${p.url}" alt="Foto ${i + 1}"></div><span class="n">${i + 1}</span>
     <button class="x" type="button" data-del="${i}" aria-label="Togli la foto ${i + 1}">×</button>
     <span class="zl">Tocca per ingrandire</span><div class="seg3" role="group" aria-label="Tipo della foto ${i + 1}">${Object.keys(lab).map(t => `<button type="button" data-i="${i}" data-t="${t}" aria-pressed="${p.tipo === t}">${lab[t]}</button>`).join('')}</div></div>`).join('');
   $$('#fMulti .seg3 button').forEach(b => b.onclick = () => { ph[+b.dataset.i].tipo = b.dataset.t; $$(`#fMulti .seg3 button[data-i="${b.dataset.i}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); });
-  $$('#fMulti .mph img').forEach(im => { im.classList.add('zoomable'); im.onclick = () => zoomFoto(im.src); });
+  $$('#fMulti .mph img').forEach(zoomRiquadro);
   $$('#fMulti [data-del]').forEach(b => b.onclick = () => { const i = +b.dataset.del; URL.revokeObjectURL(ph[i].url); ph.splice(i, 1); renderPhotos(); });
 }
 function setFlags(o) { $$('#fFlags .chip').forEach(c => c.setAttribute('aria-pressed', o && o[c.dataset.flag] ? 'true' : 'false')); }

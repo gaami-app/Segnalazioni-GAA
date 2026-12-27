@@ -316,6 +316,58 @@ function zoomFoto(src) {
   host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
 }
 
+/** Ingrandisce la foto DENTRO il suo riquadro: un tocco ingrandisce nel punto toccato, un altro torna normale;
+    con due dita si regola, con un dito (se ingrandita) si sposta. Il riquadro è il genitore di img. */
+function zoomRiquadro(img) {
+  const box = img.parentElement; box.classList.add('zf');
+  let s = 1, x = 0, y = 0, start = null, moved = false;
+  const pts = new Map();
+  const apply = anim => {
+    const W = box.clientWidth, H = box.clientHeight, r = img.naturalWidth / img.naturalHeight || W / H;
+    const w = Math.min(W, H * r), h = Math.min(H, W / r);            // la foto vista per intero dentro il riquadro
+    const mx = Math.max(0, (w * s - W) / 2), my = Math.max(0, (h * s - H) / 2);
+    x = Math.min(mx, Math.max(-mx, x)); y = Math.min(my, Math.max(-my, y));
+    img.style.transition = anim && !reduceMotion() ? 'transform .26s cubic-bezier(.2,.9,.3,1)' : 'none';
+    img.style.transform = s > 1 ? `translate(${x}px,${y}px) scale(${s})` : '';
+    box.classList.toggle('zf-on', s > 1);
+  };
+  const rel = (cx, cy) => { const r = box.getBoundingClientRect(); return { x: cx - r.left - r.width / 2, y: cy - r.top - r.height / 2 }; };
+  const zoomA = (p, n, from) => { x = p.x - (from.p.x - from.x) * n / from.s; y = p.y - (from.p.y - from.y) * n / from.s; s = n; };
+  const snap = () => {                                                // punto di partenza del gesto in corso
+    const p = [...pts.values()], two = p.length > 1;
+    start = p.length ? { s, x, y, d: two ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0,
+      p: two ? rel((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2) : rel(p[0].x, p[0].y) } : null;
+  };
+  img.draggable = false;
+  img.onpointerdown = e => {
+    if (!pts.size) moved = false; else moved = true;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { img.setPointerCapture(e.pointerId); } catch (er) { /* niente */ }
+    snap();
+  };
+  img.onpointermove = e => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = [...pts.values()];
+    if (p.length > 1 && start.d) {
+      const n = Math.min(6, Math.max(1, start.s * Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / start.d));
+      zoomA(rel((p[0].x + p[1].x) / 2, (p[0].y + p[1].y) / 2), n, start); apply();
+    } else {
+      const c = rel(p[0].x, p[0].y);
+      if (Math.hypot(c.x - start.p.x, c.y - start.p.y) > 8) moved = true;
+      if (s > 1 && moved) { x = start.x + c.x - start.p.x; y = start.y + c.y - start.p.y; apply(); }
+    }
+  };
+  const end = e => {
+    if (!pts.delete(e.pointerId)) return;
+    if (e.type === 'pointercancel') moved = true;
+    if (!pts.size && !moved) { const c = rel(e.clientX, e.clientY); if (s > 1) { s = 1; x = y = 0; } else zoomA(c, 3, { s: 1, x: 0, y: 0, p: c }); apply(true); }
+    snap();
+  };
+  img.onpointerup = end; img.onpointercancel = end;
+  img.onload = () => { s = 1; x = y = 0; pts.clear(); apply(); };    // foto nuova: si riparte non ingrandita
+}
+
 /** Dove non c'è una riga da scorrere (scheda, mappa): la levetta si trascina fino in fondo verso destra, poi parte l'azione */
 function slideDelete(host, onSlide, label = 'Scorri per eliminare') {
   host.classList.add('slide');

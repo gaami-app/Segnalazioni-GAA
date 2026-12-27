@@ -13,8 +13,8 @@
 <link rel="icon" href="img/gaa-192.png">
 <link rel="apple-touch-icon" href="img/gaa-180.png">
 <script>try{var c=localStorage.getItem("gaa-colore");if(c&&c!=="blu"){document.documentElement.dataset.tema="chiaro";document.documentElement.dataset.colore=c;}var l=+localStorage.getItem("gaa-luce");if(l&&l<100)document.documentElement.style.setProperty("--velo",String((100-l)/100));}catch(e){}</script>
-<link rel="stylesheet" href="css/stile.css?v=49">
-<link rel="stylesheet" href="css/temi.css?v=49">
+<link rel="stylesheet" href="css/stile.css?v=50">
+<link rel="stylesheet" href="css/temi.css?v=50">
 <style>
 body{min-height:100dvh;overscroll-behavior:none}
 .screen{min-height:100dvh;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 110px)}
@@ -101,10 +101,11 @@ body{min-height:100dvh;overscroll-behavior:none}
 .sheet-body>*{flex:none}
 .sheet-body{overflow:auto;padding:4px 20px calc(env(safe-area-inset-bottom,0px) + 20px);display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
 .preview{position:relative;border-radius:20px;overflow:hidden;background:#000;max-height:240px}
-.preview img{width:100%;max-height:240px;object-fit:cover;display:block}
+.preview img{width:100%;height:240px;object-fit:contain;display:block}
 .multi{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
 .mph{flex:none;width:156px;border-radius:18px;background:rgba(var(--fg),.06);border:1px solid rgba(var(--fg),.08);padding:6px;position:relative;scroll-snap-align:start}
-.mph img{width:100%;height:104px;object-fit:cover;border-radius:13px;display:block;background:#000}
+.mph img{width:100%;height:104px;object-fit:contain;display:block}
+.mph .zf{border-radius:13px;background:#000}
 .mph .n{position:absolute;left:12px;top:12px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff}
 .mph .x{position:absolute;right:10px;top:10px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1}
 .mph .x:active{transform:scale(.92)}
@@ -112,6 +113,10 @@ body{min-height:100dvh;overscroll-behavior:none}
 .mph .seg3 button{height:32px;font-size:11px;border-radius:8px;padding:0 2px}
 .mph .zl{display:none}
 .preview::after{content:'Tocca per ingrandire';position:absolute;right:10px;bottom:10px;font-size:11.5px;font-weight:600;color:#fff;background:rgba(0,0,0,.55);padding:3px 9px;border-radius:999px;pointer-events:none}
+.preview.zf-on::after{display:none}
+.zf{position:relative;overflow:hidden}
+.zf img{touch-action:pan-x pan-y;cursor:zoom-in;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.zf.zf-on img{touch-action:none;cursor:grab}
 .mph{width:200px}.mph img{height:140px}
 .rowcp{display:grid;grid-template-columns:1fr 104px;gap:10px}
 .tocr{font-size:13px;color:var(--ink2);margin:6px 2px 0;display:flex;align-items:center;gap:6px}
@@ -326,13 +331,13 @@ details.more .inner{display:flex;flex-direction:column;gap:10px;padding-bottom:1
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/lite.umd.js" defer></script>
-<script src="config.js?v=49"></script>
-<script src="vendor/supabase.js?v=49"></script>
-<script src="js/utilita.js?v=49"></script>
-<script src="js/ocr.js?v=49"></script>
-<script src="js/calcoli.js?v=49"></script>
-<script src="js/api.js?v=49"></script>
-<script src="js/app.js?v=49"></script>
+<script src="config.js?v=50"></script>
+<script src="vendor/supabase.js?v=50"></script>
+<script src="js/utilita.js?v=50"></script>
+<script src="js/ocr.js?v=50"></script>
+<script src="js/calcoli.js?v=50"></script>
+<script src="js/api.js?v=50"></script>
+<script src="js/app.js?v=50"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
