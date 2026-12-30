@@ -497,7 +497,7 @@ async function loadInvii(append) {
     const r = await run('myReports', S.token, S.page);
     if (!append) $('#inviiTot').textContent = r.totale ? (r.segnalazioni === r.totale ? r.totale + ' segnalazioni' : `${r.segnalazioni} segnalazion${r.segnalazioni === 1 ? 'e' : 'i'} · ${r.totale} foto`) : '';
     const staff = eStaff();   // gli operatori vedono solo targa, data e luogo
-    const html = r.items.map(it => swipeWrap(it.id, `<button class="item glass" data-id="${esc(it.id)}">
+    const html = r.items.map(it => swipeWrap(it.id, `<button class="item glass${staff ? '' : ' solo'}" data-id="${esc(it.id)}">
         ${staff ? `<div class="thumb" style="${it.thumb ? `background-image:url('${it.thumb}')` : ''}"></div>` : ''}
         <div class="meta"><div class="pl">${plateHtml(it.targa, 26)} ${!it.targa ? '<span class="tag pend">Da completare</span>' : staff && it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
           <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
