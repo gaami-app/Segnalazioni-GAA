@@ -146,7 +146,7 @@ function askConfirm({ title, text, ok = 'Elimina', no = 'Annulla' }) {
   });
 }
 /** Chiede la targa quando manca. Restituisce la targa scritta, '' per "invia senza targa", null per "torna indietro" */
-function askTarga(n) {
+function askTarga(n, completa) {
   return new Promise(res => {
     const el = document.createElement('div');
     el.className = 'ask'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
@@ -155,6 +155,7 @@ function askTarga(n) {
       <div class="ask-btns"><button type="button" class="ask-no">Invia senza targa</button><button type="button" class="ask-yes">Invia</button></div>
       <button type="button" class="ask-back">Torna alla segnalazione</button></div>`;
     const inp = el.querySelector('.ask-in'), yes = el.querySelector('.ask-yes');
+    if (completa) { el.querySelector('p').textContent = 'Scrivi la targa del veicolo.'; el.querySelector('.ask-no').textContent = 'Annulla'; yes.textContent = 'Salva'; el.querySelector('.ask-back').remove(); }
     const done = v => { el.classList.remove('on'); setTimeout(() => el.remove(), 180); document.removeEventListener('keydown', key); res(v); };
     const key = e => { if (e.key === 'Escape') done(null); };
     const vale = () => { const t = normPlate(inp.value); inp.value = t; yes.disabled = !/^[A-Z0-9]{5,10}$/.test(t); return t; };
@@ -162,7 +163,7 @@ function askTarga(n) {
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !yes.disabled) done(vale()); });
     yes.onclick = () => { const t = vale(); if (!yes.disabled) done(t); };
     el.querySelector('.ask-no').onclick = () => done('');
-    el.querySelector('.ask-back').onclick = () => done(null);
+    const back = el.querySelector('.ask-back'); if (back) back.onclick = () => done(null);
     el.onclick = e => { if (e.target === el) done(null); };
     document.addEventListener('keydown', key);
     document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));

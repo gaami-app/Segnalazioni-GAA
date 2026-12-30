@@ -496,21 +496,29 @@ async function loadInvii(append) {
   try {
     const r = await run('myReports', S.token, S.page);
     if (!append) $('#inviiTot').textContent = r.totale ? (r.segnalazioni === r.totale ? r.totale + ' segnalazioni' : `${r.segnalazioni} segnalazion${r.segnalazioni === 1 ? 'e' : 'i'} · ${r.totale} foto`) : '';
+    const staff = eStaff();   // gli operatori vedono solo targa, data e luogo
     const html = r.items.map(it => swipeWrap(it.id, `<button class="item glass" data-id="${esc(it.id)}">
-        <div class="thumb" style="${it.thumb ? `background-image:url('${it.thumb}')` : ''}"></div>
-        <div class="meta"><div class="pl">${plateHtml(it.targa, 26)} ${!it.targa ? '<span class="tag pend">Da completare</span>' : it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
+        ${staff ? `<div class="thumb" style="${it.thumb ? `background-image:url('${it.thumb}')` : ''}"></div>` : ''}
+        <div class="meta"><div class="pl">${plateHtml(it.targa, 26)} ${!it.targa ? '<span class="tag pend">Da completare</span>' : staff && it.tipoFoto !== 'VETTURA' ? `<span class="tag imp">${esc(it.tipoFoto)}</span>` : ''}</div>
           <div class="s">${esc(it.luogo || 'Luogo non indicato')}</div></div>
         <div class="rt">${esc(fmtDate(it.dataFoto || it.ricevuta))}</div></button>`, true)).join('');
     if (append) list.insertAdjacentHTML('beforeend', html);
     else list.innerHTML = html || '<div class="empty"><b>Nessun invio</b>Le tue segnalazioni compariranno qui.</div>';
     S.items = (append ? (S.items || []) : []).concat(r.items);
     $('#inviiMore').hidden = !r.altre;
-    $$('.item[data-id]', list).forEach(b => b.onclick = () => openEdit(S.items.find(x => x.id === b.dataset.id)));
+    $$('.item[data-id]', list).forEach(b => b.onclick = () => { const it = S.items.find(x => x.id === b.dataset.id); if (staff) openEdit(it); else if (it && !it.targa) completaTarga(it); });
     swipeDelete(list, { title: 'Eliminare la segnalazione?', text: 'Verrà tolta dall\'archivio e la foto andrà nel cestino di Drive (recuperabile per 30 giorni dagli amministratori).',
       onDelete: async id => { await run('deleteReport', S.token, id); S.items = S.items.filter(x => x.id !== id); } });
   } catch (e) { if (!sessionError(e)) list.innerHTML = `<div class="empty"><b>Non riesco a caricare</b>${esc(e.message)}</div>`; }
 }
 
+const eStaff = () => !!S.me && (S.me.ruolo === 'Admin' || S.me.ruolo === 'Supervisor');
+/** L'operatore, su una segnalazione rimasta senza targa, può scrivere solo quella */
+async function completaTarga(it) {
+  const t = await askTarga(1, true); if (!t) return;
+  try { await run('completeTarga', S.token, it.id, t); toast('Targa salvata', 'ok'); loadInvii(false); }
+  catch (e) { if (!sessionError(e)) toast(e.message, 'err'); }
+}
 function openEdit(it) {
   if (!it) return;
   S.editing = it; S.current = null; S.veh = null;
@@ -528,15 +536,22 @@ function openEdit(it) {
 }
 
 /* ---------------------------------------------------------------- classifica, avvisi, comuni */
+let RANK = null, RANK_PER = 'mese';
 async function loadRank() {
   const box = $('#rankList');
   box.innerHTML = Array.from({ length: 5 }, () => '<div class="skeleton" style="height:58px"></div>').join('');
-  try {
-    const r = await run('myLeaderboard', S.token);
-    box.innerHTML = r.length ? r.map(x => `<div class="rank glass${x.io ? ' me' : ''}${x.pos <= 3 ? ' podium' : ''}"><span class="p">${x.pos}</span>
-      <b>${esc(x.nome)}${x.io ? ' <span class="faint" style="font-weight:500">(tu)</span>' : ''}</b><span class="n">${x.mese}<small>${x.totale} in totale</small></span></div>`).join('')
-      : '<div class="empty"><b>Ancora nessuna segnalazione</b>La classifica comparirà con i primi invii.</div>';
-  } catch (e) { if (!sessionError(e)) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+  $$('#rankSeg button').forEach(b => b.onclick = () => { RANK_PER = b.dataset.p; renderRank(); });
+  try { RANK = await run('myLeaderboard', S.token); renderRank(); }
+  catch (e) { if (!sessionError(e)) box.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+function renderRank() {
+  const p = RANK_PER, oggi = new Date();
+  $$('#rankSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
+  $('#rankQuando').textContent = oggi.toLocaleDateString('it-IT', p === 'mese' ? { month: 'long', year: 'numeric', timeZone: 'Europe/Rome' } : { year: 'numeric', timeZone: 'Europe/Rome' });
+  const r = (RANK || []).filter(x => Number(x[p]) > 0).sort((a, b) => b[p] - a[p] || a.nome.localeCompare(b.nome)).slice(0, 50);
+  $('#rankList').innerHTML = r.length ? r.map((x, i) => `<div class="rank glass${x.io ? ' me' : ''}${i < 3 ? ' podium' : ''}"><span class="p">${i + 1}</span>
+    <b>${esc(x.nome)}${x.io ? ' <span class="faint" style="font-weight:500">(tu)</span>' : ''}</b><span class="n">${x[p]}</span></div>`).join('')
+    : `<div class="empty"><b>Ancora nessuna segnalazione</b>${p === 'mese' ? 'Questo mese' : 'Quest\'anno'} la classifica è ancora vuota.</div>`;
 }
 async function loadNotifications(nuovo) {
   if (!S.token) return;

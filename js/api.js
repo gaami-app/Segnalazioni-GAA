@@ -225,12 +225,17 @@ window.API = {
     if (!data.length) throw new Error('Segnalazione non trovata');
     return { modifiche: 1, mappa };
   },
+  async completeTarga(_t, id, targa) {
+    const { data } = await ok(sb.from('segnalazioni').update({ targa: normPlate(targa) }).eq('id', id).select('id'));
+    if (!data.length) throw new Error('Segnalazione non trovata');
+    return true;
+  },
   async deleteReport(_t, id) {
     const { data } = await ok(sb.from('segnalazioni').delete().eq('id', id).select('id'));
     if (!data.length) throw new Error('Puoi eliminare solo le tue segnalazioni');
     return true;
   },
-  async myLeaderboard() { const { data } = await ok(sb.rpc('classifica')); return data || []; },
+  async myLeaderboard() { const { data } = await ok(sb.rpc('classifica_periodi')); return data || []; },
   /** Avvisa subito quando un messaggio arriva o viene tolto (tempo reale di Supabase) */
   ascoltaMessaggi(cb) {
     try {
