@@ -547,11 +547,11 @@ async function loadRank() {
 function renderRank() {
   const p = RANK_PER, oggi = new Date();
   $$('#rankSeg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === p));
-  $('#rankQuando').textContent = oggi.toLocaleDateString('it-IT', p === 'mese' ? { month: 'long', year: 'numeric', timeZone: 'Europe/Rome' } : { year: 'numeric', timeZone: 'Europe/Rome' });
+  $('#rankQuando').textContent = p === 'globale' ? 'dall’inizio' : oggi.toLocaleDateString('it-IT', p === 'mese' ? { month: 'long', year: 'numeric', timeZone: 'Europe/Rome' } : { year: 'numeric', timeZone: 'Europe/Rome' });
   const r = (RANK || []).filter(x => Number(x[p]) > 0).sort((a, b) => b[p] - a[p] || a.nome.localeCompare(b.nome)).slice(0, 50);
   $('#rankList').innerHTML = r.length ? r.map((x, i) => `<div class="rank glass${x.io ? ' me' : ''}${i < 3 ? ' podium' : ''}"><span class="p">${i + 1}</span>
     <b>${esc(x.nome)}${x.io ? ' <span class="faint" style="font-weight:500">(tu)</span>' : ''}</b><span class="n">${x[p]}</span></div>`).join('')
-    : `<div class="empty"><b>Ancora nessuna segnalazione</b>${p === 'mese' ? 'Questo mese' : 'Quest\'anno'} la classifica è ancora vuota.</div>`;
+    : `<div class="empty"><b>Ancora nessuna segnalazione</b>${p === 'mese' ? 'Questo mese' : p === 'anno' ? 'Quest\'anno' : 'Per ora'} la classifica è ancora vuota.</div>`;
 }
 async function loadNotifications(nuovo) {
   if (!S.token) return;
